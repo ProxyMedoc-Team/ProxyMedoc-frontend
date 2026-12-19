@@ -1,76 +1,29 @@
-"use client";
-
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { PasswordField } from "@/features/auth/PasswordField";
-
 type LoginFormProps = {
   next: string;
+  erreur?: string;
 };
 
-export function LoginForm({ next }: LoginFormProps) {
-  const router = useRouter();
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+const MESSAGES: Record<string, string> = {
+  "sso-indisponible": "Le service d'identité n'est pas configuré. Contactez l'administrateur.",
+  "sso-refuse": "La connexion a été interrompue. Vous pouvez recommencer.",
+  "sso-echec": "La connexion n'a pas pu être finalisée. Recommencez."
+};
 
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPending(true);
-    setError(null);
-    try {
-      const response = await fetch("/api/session/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier, password })
-      });
-      const data = (await response.json().catch(() => ({}))) as { message?: string };
-      if (!response.ok) {
-        setError(data.message ?? "Connexion impossible.");
-        return;
-      }
-      router.push(next);
-      router.refresh();
-    } catch {
-      setError("Le service est momentanément injoignable. Réessayez dans un instant.");
-    } finally {
-      setPending(false);
-    }
-  }
+/** La connexion se fait sur YowAuth (SSO). */
+export function LoginForm({ next, erreur }: LoginFormProps) {
+  const href = `/api/auth/sso/start?next=${encodeURIComponent(next)}`;
+  const message = erreur ? (MESSAGES[erreur] ?? "Connexion impossible.") : null;
 
   return (
-    <form className="form" onSubmit={onSubmit} aria-busy={pending}>
-      <div className="field">
-        <label htmlFor="identifier">Courriel ou téléphone</label>
-        <input
-          id="identifier"
-          name="identifier"
-          type="text"
-          autoComplete="username"
-          inputMode="email"
-          required
-          value={identifier}
-          onChange={event => setIdentifier(event.target.value)}
-        />
-      </div>
-      <PasswordField
-        id="password"
-        name="password"
-        label="Mot de passe"
-        autoComplete="current-password"
-        required
-        value={password}
-        onChange={event => setPassword(event.target.value)}
-      />
-      {error ? (
-        <p className="alert alert--error" role="alert" aria-live="polite">
-          {error}
+    <div className="form">
+      {message ? (
+        <p className="alert alert--error" role="alert">
+          {message}
         </p>
       ) : null}
-      <button className="button button--primary button--block" type="submit" disabled={pending}>
-        {pending ? "Connexion…" : "Se connecter"}
-      </button>
-    </form>
+      <a className="button button--primary button--block" href={href}>
+        Se connecter avec Yowyob
+      </a>
+    </div>
   );
 }

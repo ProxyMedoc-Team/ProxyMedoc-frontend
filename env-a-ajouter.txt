@@ -1,0 +1,3 @@
+# À ajouter dans .env (et .env.example)
+YOWAUTH_URL=https://auth-dev.yowyob.com
+YOWAUTH_REDIRECT_URI=http://localhost:3000/auth/callback

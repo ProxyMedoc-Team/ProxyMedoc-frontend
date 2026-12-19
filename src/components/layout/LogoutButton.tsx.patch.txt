@@ -1,0 +1,17 @@
+Dans LogoutButton.tsx, remplacez la fonction onClick par :
+
+  async function onClick() {
+    setPending(true);
+    try {
+      const response = await fetch("/api/session/logout", { method: "POST" });
+      const data = (await response.json().catch(() => ({}))) as { logoutUrl?: string | null };
+      if (data.logoutUrl) {
+        window.location.assign(data.logoutUrl); // ferme aussi la session du portail
+        return;
+      }
+    } catch {
+      // on retombe sur la navigation locale ci-dessous
+    }
+    router.push("/");
+    router.refresh();
+  }

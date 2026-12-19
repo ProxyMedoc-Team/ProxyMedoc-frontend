@@ -1,0 +1,7 @@
+app/(public)/inscription/page.tsx :
+  - searchParams : { next?: string | string[]; erreur?: string | string[] }
+  - après le calcul de `next` :
+      const erreur = Array.isArray(params.erreur) ? params.erreur[0] : params.erreur;
+  - <RegisterForm next={next} erreur={erreur} />
+
+app/(public)/connexion/page.tsx : même changement, avec <LoginForm next={next} erreur={erreur} />
