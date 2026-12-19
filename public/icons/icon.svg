@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Proxymedoc">
+  <rect width="512" height="512" rx="112" fill="#157a4b"/>
+  <path d="M256 128c-71 0-128 57-128 128s57 128 128 128 128-57 128-128-57-128-128-128Zm0 52c42 0 76 34 76 76s-34 76-76 76-76-34-76-76 34-76 76-76Z" fill="#ffffff" opacity="0.28"/>
+  <path d="M232 168h48v64h64v48h-64v64h-48v-64h-64v-48h64Z" fill="#ffffff"/>
+</svg>

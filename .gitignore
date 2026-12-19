@@ -1,2 +1,15 @@
-.env
-node_modules
+# dépendances
+node_modules/
+
+# build Next.js
+.next/
+out/
+
+# variables d'environnement (garde .env.example si tu en as un)
+.env*
+!.env.example
+
+# divers
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store

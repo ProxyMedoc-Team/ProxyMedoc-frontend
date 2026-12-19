@@ -1,5 +1,5 @@
 lock:
-  generatedAt: 2026-12-11T18:30:34.781Z
+  generatedAt: 2026-12-16T18:50:46.762Z
   initializrVersion: 4.3.0
   templates:
     frontend-nextjs: 0.1.0
@@ -19,12 +19,3 @@ lock:
     - .yowyob/infrastructure.yaml
     - .yowyob/features.json
     - FEATURES.md
-    - src/kernel/generated/authClient.ts
-    - src/kernel/generated/actorClient.ts
-    - src/kernel/generated/addressesClient.ts
-    - src/kernel/generated/fileClient.ts
-    - src/kernel/generated/organizationClient.ts
-    - src/kernel/generated/notificationClient.ts
-    - src/kernel/generated/kycClient.ts
-    - src/kernel/generated/index.ts
-    - API_USAGE.md

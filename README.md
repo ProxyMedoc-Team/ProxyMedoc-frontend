@@ -19,7 +19,7 @@ npm run dev
 
 ## Kernel
 
-Services consommés : `auth,actor,addresses,file,organization,notification,kyc`
+Services consommés : ``
 
 Ne jamais exposer une API key Kernel serveur dans le navigateur. Les variables `NEXT_PUBLIC_*` sont publiques.
 

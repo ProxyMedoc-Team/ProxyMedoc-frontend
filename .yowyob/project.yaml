@@ -35,15 +35,8 @@ deployment:
   pathPrefix: /proxymedoc-web
 
 kernel:
-  enabled: true
+  enabled: false
   baseUrl: https://kernel-core.yowyob.com
   tenantId: 11111111-1111-1111-1111-111111111111
   clientId: proxymedoc-frontend
   consumedServices:
-    - AUTH
-    - ACTOR
-    - ADDRESSES
-    - FILE
-    - ORGANIZATION
-    - NOTIFICATION
-    - KYC

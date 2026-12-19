@@ -3,7 +3,7 @@ export function KernelStatusCard() {
     <div className="card">
       <h2>Kernel client prêt</h2>
       <p>Base URL: <code>{process.env.NEXT_PUBLIC_API_URL}</code></p>
-      <p>Services déclarés: <code>auth,actor,addresses,file,organization,notification,kyc</code></p>
+      <p>Services déclarés: <code></code></p>
     </div>
   );
 }
