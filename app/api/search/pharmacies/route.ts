@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import type { PharmacySuggestion } from "@/features/search/types";
 import { fetchPublic } from "@/lib/publicBackend";
-import { SESSION_COOKIE, decodeSession } from "@/lib/session";
+import { decodeSession, readSessionCookie } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const session = decodeSession(request.cookies.get(SESSION_COOKIE)?.value);
+  const session = decodeSession(readSessionCookie(request.cookies));
   if (!session) {
     return NextResponse.json({ success: false, message: "Session requise." }, { status: 401 });
   }

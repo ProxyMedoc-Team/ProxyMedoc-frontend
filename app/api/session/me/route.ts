@@ -3,11 +3,11 @@ import type { NextRequest } from "next/server";
 import { jsonError } from "@/lib/http";
 import { kernelServerFetch } from "@/lib/kernelServer";
 import { syncNotificationEmail } from "@/lib/notificationSync";
-import { SESSION_COOKIE, encodeSession, sessionCookieOptions } from "@/lib/session";
+import { encodeSession, sessionCookieOptions, readSessionCookie, setSessionCookie, clearSessionCookie } from "@/lib/session";
 import { resolveSession } from "@/lib/sessionRefresh";
 
 export async function GET(request: NextRequest) {
-  const resolution = await resolveSession(request.cookies.get(SESSION_COOKIE)?.value);
+  const resolution = await resolveSession(readSessionCookie(request.cookies));
   const session = resolution.session;
   if (!session) return jsonError("Session requise ou expirée.", 401, { errorCode: "SESSION_EXPIRED" });
 
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
 
   if (profileResponse.status === 401 || membershipsResponse.status === 401) {
     const result = jsonError("Session expirée.", 401, { errorCode: "SESSION_EXPIRED" });
-    result.cookies.set(SESSION_COOKIE, "", { ...sessionCookieOptions(0), maxAge: 0 });
+    clearSessionCookie(result);
     return result;
   }
 
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
 
   const result = NextResponse.json({ success: true, profile, memberships });
   if (resolution.renewed) {
-    result.cookies.set(SESSION_COOKIE, encodeSession(resolution.renewed), sessionCookieOptions());
+    setSessionCookie(result, encodeSession(resolution.renewed), sessionCookieOptions());
   }
   return result;
 }

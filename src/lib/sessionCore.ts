@@ -107,3 +107,44 @@ export function tokenExpiry(token: string): number {
     return fallback;
   }
 }
+
+/**
+ * Les navigateurs ignorent un cookie d'environ 4 Ko ou plus. La session (deux jetons) dépasse
+ * cette taille : elle est donc découpée en pm_session.0, pm_session.1, etc.
+ */
+const CHUNK_SIZE = 3500;
+const MAX_CHUNKS = 5;
+
+type CookieReader = { get(name: string): { value: string } | undefined };
+type CookieWriter = {
+  cookies: { set(name: string, value: string, options: ReturnType<typeof sessionCookieOptions>): unknown };
+};
+
+export function readSessionCookie(store: CookieReader): string | undefined {
+  let value = "";
+  for (let i = 0; i < MAX_CHUNKS; i++) {
+    const chunk = store.get(`${SESSION_COOKIE}.${i}`)?.value;
+    if (!chunk) break;
+    value += chunk;
+  }
+  return value || undefined;
+}
+
+export function setSessionCookie(
+  response: CookieWriter,
+  value: string,
+  options = sessionCookieOptions()
+): void {
+  if (value.length > CHUNK_SIZE * MAX_CHUNKS) {
+    throw new Error("Session trop volumineuse pour les cookies.");
+  }
+  for (let i = 0; i < MAX_CHUNKS; i++) {
+    const chunk = value.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+    // Les morceaux devenus inutiles sont effacés.
+    response.cookies.set(`${SESSION_COOKIE}.${i}`, chunk, chunk ? options : { ...options, maxAge: 0 });
+  }
+}
+
+export function clearSessionCookie(response: CookieWriter): void {
+  setSessionCookie(response, "", sessionCookieOptions(0));
+}

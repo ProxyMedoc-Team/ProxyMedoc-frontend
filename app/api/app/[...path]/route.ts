@@ -1,13 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isSameOrigin, jsonError } from "@/lib/http";
-import {
-  SESSION_COOKIE,
-  encodeSession,
-  isActiveSpace,
-  normalizeActiveSpace,
-  sessionCookieOptions
-} from "@/lib/session";
+import { encodeSession, isActiveSpace, normalizeActiveSpace, sessionCookieOptions, readSessionCookie, setSessionCookie, clearSessionCookie } from "@/lib/session";
 import { resolveSession } from "@/lib/sessionRefresh";
 
 const FORWARDABLE_REQUEST_HEADERS = [
@@ -39,7 +33,7 @@ async function proxyBackend(request: NextRequest, path: string[]): Promise<NextR
   if (!["GET", "HEAD"].includes(request.method) && !isSameOrigin(request)) {
     return jsonError("Requête refusée.", 403);
   }
-  const resolution = await resolveSession(request.cookies.get(SESSION_COOKIE)?.value);
+  const resolution = await resolveSession(readSessionCookie(request.cookies));
   const session = resolution.session;
   if (!session) {
     return NextResponse.json(
@@ -99,9 +93,9 @@ async function proxyBackend(request: NextRequest, path: string[]): Promise<NextR
     headers: responseHeaders
   });
   if (response.status === 401) {
-    proxied.cookies.set(SESSION_COOKIE, "", { ...sessionCookieOptions(0), maxAge: 0 });
+    clearSessionCookie(proxied);
   } else if (resolution.renewed) {
-    proxied.cookies.set(SESSION_COOKIE, encodeSession(resolution.renewed), sessionCookieOptions());
+    setSessionCookie(proxied, encodeSession(resolution.renewed), sessionCookieOptions());
   }
   return proxied;
 }

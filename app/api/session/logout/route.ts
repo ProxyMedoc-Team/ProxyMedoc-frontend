@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isSameOrigin, jsonError } from "@/lib/http";
 import { kernelServerFetch } from "@/lib/kernelServer";
-import { SESSION_COOKIE, decodeSession, sessionCookieOptions } from "@/lib/session";
+import { decodeSession, readSessionCookie, clearSessionCookie } from "@/lib/session";
 import { ssoConfig } from "@/lib/ssoConfig";
 import { logoutUrl } from "@/lib/yowauth-sso";
 
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) return jsonError("Requête refusée.", 403);
 
-  const session = decodeSession(request.cookies.get(SESSION_COOKIE)?.value);
+  const session = decodeSession(readSessionCookie(request.cookies));
   if (session) {
     await kernelServerFetch("/api/auth/logout", {
       method: "POST",
@@ -24,6 +24,6 @@ export async function POST(request: NextRequest) {
   const portalLogout = config ? logoutUrl(config, `${site}/`) : null;
 
   const result = NextResponse.json({ success: true, logoutUrl: portalLogout });
-  result.cookies.set(SESSION_COOKIE, "", { ...sessionCookieOptions(0), maxAge: 0 });
+  clearSessionCookie(result);
   return result;
 }

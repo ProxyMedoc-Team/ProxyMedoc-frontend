@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { SESSION_COOKIE, decodeSession } from "@/lib/sessionCore";
+import { decodeSession, readSessionCookie } from "@/lib/sessionCore";
 
 export {
   ACTIVE_SPACES,
@@ -7,6 +7,9 @@ export {
   SESSION_RENEW_THRESHOLD_SECONDS,
   SESSION_TTL_SECONDS,
   encodeSession,
+  readSessionCookie,
+  setSessionCookie,
+  clearSessionCookie,
   decodeSession,
   decodeExpiredSession,
   isActiveSpace,
@@ -19,5 +22,5 @@ export type { ActiveSpace, SessionPayload } from "@/lib/sessionCore";
 
 export async function getSession() {
   const store = await cookies();
-  return decodeSession(store.get(SESSION_COOKIE)?.value);
+  return decodeSession(readSessionCookie(store));
 }

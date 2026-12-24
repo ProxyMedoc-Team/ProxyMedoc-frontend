@@ -1,23 +1,18 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import {
-  SESSION_COOKIE,
-  encodeSession,
-  normalizeActiveSpace,
-  sessionCookieOptions
-} from "@/lib/sessionCore";
+import { encodeSession, normalizeActiveSpace, sessionCookieOptions, readSessionCookie, setSessionCookie, clearSessionCookie } from "@/lib/sessionCore";
 import { resolveSession } from "@/lib/sessionRefresh";
 
 function withRenewedCookie(response: NextResponse, token: string | null | undefined): NextResponse {
   if (token) {
-    response.cookies.set(SESSION_COOKIE, token, sessionCookieOptions());
+    setSessionCookie(response, token, sessionCookieOptions());
   }
   return response;
 }
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  const raw = request.cookies.get(SESSION_COOKIE)?.value;
+  const raw = readSessionCookie(request.cookies);
   const isApiApp = pathname.startsWith("/api/app/");
   const isAuthPage = pathname === "/connexion" || pathname === "/inscription";
   const isProtected = isApiApp || [
@@ -55,7 +50,7 @@ export async function proxy(request: NextRequest) {
     const target = new URL(resolution.expired ? "/session-expiree" : "/connexion", request.url);
     target.searchParams.set("next", `${pathname}${search}`);
     const response = NextResponse.redirect(target);
-    if (raw) response.cookies.delete(SESSION_COOKIE);
+    if (raw) clearSessionCookie(response);
     return response;
   }
 
