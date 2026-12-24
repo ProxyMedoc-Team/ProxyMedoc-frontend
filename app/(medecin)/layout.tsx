@@ -1,5 +1,4 @@
 import { SpaceHeader } from "@/components/layout/SpaceHeader";
-import { SiteFooter } from "@/components/layout/SiteFooter";
 import { requireSession } from "@/lib/dal";
 
 export default async function MedecinLayout({
@@ -16,7 +15,6 @@ export default async function MedecinLayout({
       <main className="page-main" id="contenu" tabIndex={-1}>
         <div className="container">{children}</div>
       </main>
-      <SiteFooter />
     </div>
   );
 }
