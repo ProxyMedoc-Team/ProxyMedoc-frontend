@@ -22,7 +22,8 @@ export async function GET(request: NextRequest) {
   if (city) params.set("city", city);
 
   const data = await fetchPublic<MedicineSuggestion[]>(
-    `/api/public/search/suggest?${params.toString()}`
+    `/api/public/search/suggest?${params.toString()}`,
+    session.token
   );
   return NextResponse.json(data ?? []);
 }

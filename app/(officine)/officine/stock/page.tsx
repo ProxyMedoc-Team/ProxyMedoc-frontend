@@ -30,8 +30,8 @@ type StockMovement = {
 export default async function StockPage() {
   const session = await requireSession();
   const [result, historyResult] = await Promise.all([
-    authedBackendFetch<StockView[]>(session, "/api/pharmacy/stock"),
-    authedBackendFetch<StockMovement[]>(session, "/api/pharmacy/stock/history")
+    authedBackendFetch<StockView[]>(session, "/api/pharmacy/stock", "OFFICINE"),
+    authedBackendFetch<StockMovement[]>(session, "/api/pharmacy/stock/history", "OFFICINE")
   ]);
 
   return (

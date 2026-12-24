@@ -1652,3 +1652,147 @@ textarea::placeholder {
     transform: none;
   }
 }
+
+/* Sélecteur d'espace (Lot 1 — contexte actif toujours visible, D-NAV2). */
+.space-selector {
+  position: relative;
+  display: inline-flex;
+}
+
+.space-selector__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #c6dfd0;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.space-selector__toggle:hover {
+  border-color: var(--color-primary);
+  background: #d7ecdf;
+}
+
+.space-selector__eyebrow {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.space-selector__panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: min(270px, calc(100vw - 32px));
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface-strong);
+  box-shadow: 0 24px 60px rgba(14, 50, 33, 0.18);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.space-selector__title {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.space-selector__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.space-selector__option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.space-selector__option:hover,
+.space-selector__option--active {
+  border-color: #c6dfd0;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+.space-selector__option-role {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--color-muted);
+}
+
+.space-selector__option--active .space-selector__option-role {
+  color: var(--color-primary-strong);
+}
+
+.space-selector__error {
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+/* Choix du type de dossier professionnel (écran 24). */
+.choice-group {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.choice-group__legend {
+  font-size: 14px;
+  font-weight: 750;
+  margin-bottom: var(--space-1);
+}
+
+.choice-group__option {
+  cursor: pointer;
+}
+
+.choice-group__option:has(input:checked) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+}
+
+@media (max-width: 619px) {
+  .space-selector__eyebrow {
+    display: none;
+  }
+
+  .space-selector__toggle {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}

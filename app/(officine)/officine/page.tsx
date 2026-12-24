@@ -43,7 +43,8 @@ export default async function OfficineQueuePage({ searchParams }: PageProps) {
   const query = status ? `?status=${encodeURIComponent(status)}` : "";
   const result = await authedBackendFetch<Reservation[]>(
     session,
-    `/api/pharmacy/reservations${query}`
+    `/api/pharmacy/reservations${query}`,
+    "OFFICINE"
   );
   const reservations = result.ok ? result.data : [];
 

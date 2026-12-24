@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { PENDING_COOKIE, pendingCookieOptions, safeNext, ssoConfig } from "@/lib/ssoConfig";
-import { SESSION_COOKIE, encodeSession, sessionCookieOptions, tokenExpiry } from "@/lib/session";
+import { SESSION_COOKIE, encodeSession, sessionCookieOptions, sessionExpiry } from "@/lib/session";
 import { handleCallback } from "@/lib/yowauth-sso";
 import type { PendingLogin } from "@/lib/yowauth-sso";
 
@@ -29,15 +29,17 @@ export async function GET(request: NextRequest) {
     const tokens = await handleCallback(config, request.nextUrl.searchParams, pending);
     const response = NextResponse.redirect(new URL(safeNext(pending?.next), request.url));
     response.cookies.set(PENDING_COOKIE, "", { ...pendingCookieOptions(), maxAge: 0 });
+    const session = {
+      token: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      actorId: tokens.userId,
+      tenantId: tokens.tenantId,
+      exp: sessionExpiry(tokens.accessToken)
+    };
     response.cookies.set(
       SESSION_COOKIE,
-      encodeSession({
-        token: tokens.accessToken,
-        actorId: tokens.userId,
-        tenantId: tokens.tenantId,
-        exp: tokenExpiry(tokens.accessToken)
-      }),
-      sessionCookieOptions()
+      encodeSession(session),
+      sessionCookieOptions(Math.max(1, session.exp - Math.floor(Date.now() / 1000)))
     );
     return response;
   } catch (error) {

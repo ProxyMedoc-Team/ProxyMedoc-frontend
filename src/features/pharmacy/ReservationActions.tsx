@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { ReservationActionResult } from "@/features/reservations/types";
 
 type ActionsProps = {
   reservationId: string;
@@ -20,7 +19,7 @@ export function ReservationActions({ reservationId, status }: ActionsProps) {
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [withdrawalCode, setWithdrawalCode] = useState<string | null>(null);
+  const [readyConfirmed, setReadyConfirmed] = useState(false);
   const [refusing, setRefusing] = useState(false);
   const [reason, setReason] = useState("");
   const [proposing, setProposing] = useState(false);
@@ -43,7 +42,7 @@ export function ReservationActions({ reservationId, status }: ActionsProps) {
         `/api/app/api/pharmacy/reservations/${encodeURIComponent(reservationId)}/${action}`,
         {
           method: "POST",
-          headers: body ? { "Content-Type": "application/json" } : undefined,
+          headers: { ...(body ? { "Content-Type": "application/json" } : {}), "X-Active-Space": "OFFICINE" },
           body
         }
       );
@@ -52,8 +51,9 @@ export function ReservationActions({ reservationId, status }: ActionsProps) {
         return;
       }
       if (action === "ready") {
-        const data = (await response.json()) as ReservationActionResult;
-        setWithdrawalCode(data.withdrawalCode);
+        // Le code de retrait reste exclusivement dans l'espace privé du patient (D-SEC3).
+        await response.json().catch(() => null);
+        setReadyConfirmed(true);
         return;
       }
       router.refresh();
@@ -64,16 +64,16 @@ export function ReservationActions({ reservationId, status }: ActionsProps) {
     }
   }
 
-  if (withdrawalCode) {
+  if (readyConfirmed) {
     return (
-      <div className="withdrawal-code" role="status" aria-live="polite">
-        <span className="small">Code de retrait généré</span>
-        <strong>{withdrawalCode}</strong>
+      <div className="card stack stack--tight" role="status" aria-live="polite">
+        <strong>Commande marquée comme prête</strong>
         <p className="small muted">
-          Communiquez ce code au patient. Il sera saisi au retrait pour valider la remise.
+          Le patient consulte son code de retrait dans son espace privé. Demandez-lui de le
+          présenter au comptoir lors de la remise.
         </p>
         <button className="button button--primary" type="button" onClick={() => router.refresh()}>
-          J&apos;ai noté le code
+          Retour à la réservation
         </button>
       </div>
     );
@@ -241,7 +241,7 @@ export function WithdrawalForm({ reservationId }: { reservationId: string }) {
         `/api/app/api/pharmacy/reservations/${encodeURIComponent(reservationId)}/withdraw`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "X-Active-Space": "OFFICINE" },
           body: JSON.stringify({ code })
         }
       );

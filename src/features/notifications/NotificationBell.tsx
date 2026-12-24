@@ -11,7 +11,8 @@ export async function NotificationBell({ space }: Props) {
   const session = await requireSession();
   const result = await authedBackendFetch<{ count: number }>(
     session,
-    `/api/notifications/unread-count?space=${encodeURIComponent(space)}`
+    "/api/notifications/unread-count",
+    space
   );
   const count = result.ok ? Math.max(0, result.data.count) : 0;
   const href = space === "MOI" ? "/compte/notifications" : "/officine/notifications";

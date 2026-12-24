@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
   if (session) {
     await kernelServerFetch("/api/auth/logout", {
       method: "POST",
-      headers: { Authorization: `Bearer ${session.token}` }
+      headers: { Authorization: `Bearer ${session.refreshToken ?? session.token}` }
     }).catch(() => undefined);
   }
 

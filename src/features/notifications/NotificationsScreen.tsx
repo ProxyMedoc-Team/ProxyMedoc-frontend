@@ -23,8 +23,8 @@ export function NotificationsScreen({ space, initialNotifications }: Props) {
     setError(null);
     startTransition(async () => {
       const response = await fetch(
-        `/api/app/api/notifications/read-all?space=${encodeURIComponent(space)}`,
-        { method: "POST" }
+        "/api/app/api/notifications/read-all",
+        { method: "POST", headers: { "X-Active-Space": space } }
       ).catch(() => null);
       if (!response?.ok) {
         setError("Impossible de marquer les notifications comme lues.");
@@ -40,7 +40,8 @@ export function NotificationsScreen({ space, initialNotifications }: Props) {
       current.map(item => (item.id === notification.id ? { ...item, read: true } : item))
     );
     void fetch(`/api/app/api/notifications/${encodeURIComponent(notification.id)}/read`, {
-      method: "POST"
+      method: "POST",
+      headers: { "X-Active-Space": space }
     }).catch(() => undefined);
   }
 

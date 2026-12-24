@@ -36,7 +36,7 @@ export function StockActions({ stock }: { stock: StockView }) {
         `/api/app/api/pharmacy/stock/${encodeURIComponent(stock.medicineId)}/${receive ? "receive" : "adjust"}`,
         {
           method: receive ? "POST" : "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "X-Active-Space": "OFFICINE" },
           body: JSON.stringify(receive ? { quantity: value, reason } : { quantityDelta: -value, reason })
         }
       );
@@ -67,7 +67,7 @@ export function StockActions({ stock }: { stock: StockView }) {
         `/api/app/api/pharmacy/stock/${encodeURIComponent(stock.medicineId)}/block`,
         {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "X-Active-Space": "OFFICINE" },
           body: JSON.stringify({ blocked, reason })
         }
       );
@@ -98,7 +98,7 @@ export function StockActions({ stock }: { stock: StockView }) {
         `/api/app/api/pharmacy/stock/${encodeURIComponent(stock.medicineId)}/threshold`,
         {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "X-Active-Space": "OFFICINE" },
           body: JSON.stringify({ threshold: value })
         }
       );

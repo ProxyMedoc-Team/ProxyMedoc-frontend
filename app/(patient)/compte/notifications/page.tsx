@@ -16,7 +16,7 @@ export default async function PatientNotificationsPage() {
   const session = await requireSession();
   const result = await authedBackendFetch<AppNotification[]>(
     session,
-    "/api/notifications?space=MOI&limit=50"
+    "/api/notifications?limit=50"
   );
 
   return (

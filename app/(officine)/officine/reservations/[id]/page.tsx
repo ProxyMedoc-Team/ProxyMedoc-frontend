@@ -30,7 +30,8 @@ export default async function OfficineReservationPage({ params }: PageProps) {
   const session = await requireSession();
   const result = await authedBackendFetch<Reservation>(
     session,
-    `/api/pharmacy/reservations/${encodeURIComponent(id)}`
+    `/api/pharmacy/reservations/${encodeURIComponent(id)}`,
+    "OFFICINE"
   );
 
   if (!result.ok && result.status === 404) notFound();

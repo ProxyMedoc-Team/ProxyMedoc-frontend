@@ -8,7 +8,7 @@ import {
 } from "@/features/search/types";
 import { ReserveButton } from "@/features/reservations/ReserveButton";
 import { fetchPublic } from "@/lib/publicBackend";
-import { getSession } from "@/lib/session";
+import { requireSession } from "@/lib/dal";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +25,7 @@ function single(value: string | string[] | undefined): string {
 }
 
 export default async function MedicamentPage({ searchParams }: PageProps) {
+  const session = await requireSession();
   const params = await searchParams;
   const groupingKey = single(params.groupingKey);
   const city = single(params.city);
@@ -33,7 +34,7 @@ export default async function MedicamentPage({ searchParams }: PageProps) {
   if (city) query.set("city", city);
 
   const offers = groupingKey
-    ? (await fetchPublic<MedicineOffer[]>(`/api/public/search/offers?${query.toString()}`)) ?? []
+    ? (await fetchPublic<MedicineOffer[]>(`/api/public/search/offers?${query.toString()}`, session.token)) ?? []
     : [];
 
   if (!groupingKey) {
@@ -48,8 +49,7 @@ export default async function MedicamentPage({ searchParams }: PageProps) {
   }
 
   const first = offers[0];
-  const session = await getSession();
-  const authenticated = Boolean(session);
+  const authenticated = true;
 
   if (!first) {
     return (

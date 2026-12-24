@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SuggestInput } from "@/features/search/SuggestInput";
 import type { PharmacySummary } from "@/features/search/types";
 import { fetchPublic } from "@/lib/publicBackend";
+import { requireSession } from "@/lib/dal";
 
 export const dynamic = "force-dynamic";
 
@@ -11,8 +12,9 @@ export const metadata: Metadata = {
 };
 
 export default async function OfficinesPage() {
+  const session = await requireSession();
   const pharmacies =
-    (await fetchPublic<PharmacySummary[]>("/api/public/pharmacies")) ?? [];
+    (await fetchPublic<PharmacySummary[]>("/api/public/pharmacies", session.token)) ?? [];
 
   return (
     <div className="stack">

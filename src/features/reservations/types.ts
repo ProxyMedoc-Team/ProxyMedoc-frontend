@@ -19,9 +19,9 @@ export type Reservation = {
   proposedReadyAt?: string | null;
 };
 
-export type ReservationActionResult = {
+export type PatientReservationDetail = {
   reservation: Reservation;
-  withdrawalCode: string;
+  withdrawalCode: string | null;
 };
 
 export function reservationStatusLabel(status: string): string {

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { PharmacySummary } from "@/features/search/types";
 import { fetchPublic } from "@/lib/publicBackend";
+import { requireSession } from "@/lib/dal";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +16,9 @@ type PageProps = {
 };
 
 export default async function OfficinePage({ params }: PageProps) {
+  const session = await requireSession();
   const { id } = await params;
-  const pharmacy = await fetchPublic<PharmacySummary>(`/api/public/pharmacies/${id}`);
+  const pharmacy = await fetchPublic<PharmacySummary>(`/api/public/pharmacies/${id}`, session.token);
 
   if (!pharmacy) notFound();
 

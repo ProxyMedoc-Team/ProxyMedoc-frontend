@@ -1,12 +1,33 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const SESSION_COOKIE = "pm_session";
-export const SESSION_TTL_SECONDS = 60 * 60 * 8;
+/** Durée maximale d'une session locale (PX-005 : 15 à 30 min, renouvelable via refresh_token). */
+export const SESSION_TTL_SECONDS = 15 * 60;
+/** On renouvelle avant l'échéance pour éviter une interruption visible. */
+export const SESSION_RENEW_THRESHOLD_SECONDS = 60;
+
+export const ACTIVE_SPACES = ["MOI", "MEDECIN", "OFFICINE", "PLATEFORME"] as const;
+export type ActiveSpace = (typeof ACTIVE_SPACES)[number];
+
+export function isActiveSpace(value: unknown): value is ActiveSpace {
+  return (
+    typeof value === "string" &&
+    (ACTIVE_SPACES as readonly string[]).includes(value.trim().toUpperCase())
+  );
+}
+
+/** Espace actif d'une session ; « MOI » par défaut pour les sessions antérieures au Lot 1. */
+export function normalizeActiveSpace(value: unknown): ActiveSpace {
+  return isActiveSpace(value) ? (value.trim().toUpperCase() as ActiveSpace) : "MOI";
+}
 
 export type SessionPayload = {
   token: string;
+  refreshToken?: string | null;
   actorId?: string;
   tenantId?: string;
+  /** Contexte d'espace validé côté serveur (Lot 1). Optionnel pour compatibilité descendante. */
+  activeSpace?: string;
   exp: number;
 };
 
@@ -23,12 +44,22 @@ function sign(value: string): string {
   return createHmac("sha256", secret()).update(value).digest("base64url");
 }
 
+export function sessionCookieOptions(maxAge = SESSION_TTL_SECONDS) {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge
+  };
+}
+
 export function encodeSession(payload: SessionPayload): string {
   const body = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   return `${body}.${sign(body)}`;
 }
 
-export function decodeSession(raw: string | undefined): SessionPayload | null {
+function readSignedPayload(raw: string | undefined): SessionPayload | null {
   if (!raw) return null;
   const [body, signature] = raw.split(".");
   if (!body || !signature) return null;
@@ -40,11 +71,27 @@ export function decodeSession(raw: string | undefined): SessionPayload | null {
   try {
     const parsed = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as SessionPayload;
     if (!parsed?.token || typeof parsed.exp !== "number") return null;
-    if (parsed.exp <= Math.floor(Date.now() / 1000)) return null;
     return parsed;
   } catch {
     return null;
   }
+}
+
+export function decodeSession(raw: string | undefined): SessionPayload | null {
+  const parsed = readSignedPayload(raw);
+  if (!parsed || parsed.exp <= Math.floor(Date.now() / 1000)) return null;
+  return parsed;
+}
+
+/** Lecture interne du refresh_token d'un cookie expiré, uniquement pour tenter PX-005. */
+export function decodeExpiredSession(raw: string | undefined): SessionPayload | null {
+  return readSignedPayload(raw);
+}
+
+/** Échéance du cookie : jamais au-delà de l'access_token ni de 15 min. */
+export function sessionExpiry(token: string): number {
+  const now = Math.floor(Date.now() / 1000);
+  return Math.min(now + SESSION_TTL_SECONDS, tokenExpiry(token));
 }
 
 export function tokenExpiry(token: string): number {

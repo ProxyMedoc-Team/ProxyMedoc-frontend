@@ -7,7 +7,7 @@ import {
   lineTotal,
   reservationStatusLabel,
   reservationStatusTone,
-  type Reservation
+  type PatientReservationDetail
 } from "@/features/reservations/types";
 import { ReservationTimeline } from "@/features/reservations/ReservationTimeline";
 import { CancelReservationButton } from "@/features/reservations/CancelReservationButton";
@@ -28,7 +28,7 @@ type PageProps = {
 export default async function ReservationDetailPage({ params }: PageProps) {
   const { id } = await params;
   const session = await requireSession();
-  const result = await authedBackendFetch<Reservation>(
+  const result = await authedBackendFetch<PatientReservationDetail>(
     session,
     `/api/patient/reservations/${encodeURIComponent(id)}`
   );
@@ -48,7 +48,7 @@ export default async function ReservationDetailPage({ params }: PageProps) {
     );
   }
 
-  const reservation = result.data;
+  const { reservation, withdrawalCode } = result.data;
   const canWithdraw = reservation.status === "PRETE";
   const canCancel = ["EN_ATTENTE", "DELAI_PROPOSE", "CONFIRMEE", "EN_PREPARATION", "PRETE"].includes(
     reservation.status
@@ -138,11 +138,20 @@ export default async function ReservationDetailPage({ params }: PageProps) {
           <section className="card stack stack--tight">
             <span className="eyebrow">Retrait</span>
             <h2>Votre code personnel.</h2>
+            {withdrawalCode ? (
+              <p className="withdrawal-code" role="status" aria-live="polite">
+                <strong>{withdrawalCode}</strong>
+              </p>
+            ) : (
+              <p className="small muted">
+                Dès que la commande est prête, votre code de retrait apparaîtra ici, dans votre espace
+                privé.
+              </p>
+            )}
             <p className="small muted">
-              Dès que la commande est prête, le code de retrait apparaît dans vos notifications.
-              Présentez-le à l&apos;officine pour récupérer vos médicaments.
+              Présentez ce code à l&apos;officine pour récupérer vos médicaments.
             </p>
-            <Link className="button button--primary button--block" href="/compte/notifications">
+            <Link className="button button--ghost button--block" href="/compte/notifications">
               Voir mes notifications
             </Link>
           </section>

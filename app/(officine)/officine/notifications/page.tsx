@@ -16,7 +16,8 @@ export default async function OfficineNotificationsPage() {
   const session = await requireSession();
   const result = await authedBackendFetch<AppNotification[]>(
     session,
-    "/api/notifications?space=OFFICINE&limit=50"
+    "/api/notifications?limit=50",
+    "OFFICINE"
   );
 
   return (

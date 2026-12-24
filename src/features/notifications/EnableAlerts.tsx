@@ -57,7 +57,7 @@ export function EnableAlerts({ space }: Props) {
         const payload = subscription.toJSON();
         const response = await fetch("/api/app/api/notifications/push/subscriptions", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "X-Active-Space": space },
           body: JSON.stringify({
             endpoint: payload.endpoint,
             keys: payload.keys

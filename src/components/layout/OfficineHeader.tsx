@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { LogoutButton } from "@/components/layout/LogoutButton";
+import { SpaceSelector } from "@/components/layout/SpaceSelector";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
 import { DesktopNav, MobileNav, type NavItem } from "@/components/layout/NavMenu";
+import type { SpaceEntry, SpacesResponse } from "@/features/spaces/types";
+import { authedBackendFetch } from "@/lib/backendSession";
+import { requireSession } from "@/lib/dal";
+import { normalizeActiveSpace } from "@/lib/session";
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/officine", label: "Tableau de bord", match: "exact" },
@@ -11,7 +16,12 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/compte", label: "Espace patient", match: "none" }
 ];
 
-export function OfficineHeader() {
+export async function OfficineHeader() {
+  const session = await requireSession();
+  const activeSpace = normalizeActiveSpace(session.activeSpace);
+  const result = await authedBackendFetch<SpacesResponse>(session, "/api/spaces", activeSpace);
+  const spaces: SpaceEntry[] = result.ok && Array.isArray(result.data?.spaces) ? result.data.spaces : [];
+
   return (
     <header className="site-header">
       <div className="container site-header__bar">
@@ -24,6 +34,7 @@ export function OfficineHeader() {
         </Link>
         <DesktopNav items={NAV_ITEMS} label="Navigation de l'espace officine" />
         <div className="site-actions">
+          <SpaceSelector activeSpace={activeSpace} spaces={spaces} />
           <NotificationBell space="OFFICINE" />
           <LogoutButton />
           <MobileNav items={NAV_ITEMS} label="Navigation de l'espace officine" />

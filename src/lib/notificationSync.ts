@@ -8,10 +8,10 @@ export async function syncNotificationEmail(token: string, email: unknown): Prom
   const headers = new Headers({
     Accept: "application/json",
     "Content-Type": "application/json",
-    Authorization: `Bearer ${token}`
+    Authorization: `Bearer ${token}`,
+    "X-Requested-With": "Proxymedoc",
+    "X-Active-Space": "MOI"
   });
-  const tenantId = process.env.KERNEL_TENANT_ID;
-  if (tenantId) headers.set("X-Tenant-Id", tenantId);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
   try {

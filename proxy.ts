@@ -1,30 +1,82 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { SESSION_COOKIE, decodeSession } from "@/lib/sessionCore";
+import {
+  SESSION_COOKIE,
+  encodeSession,
+  normalizeActiveSpace,
+  sessionCookieOptions
+} from "@/lib/sessionCore";
+import { resolveSession } from "@/lib/sessionRefresh";
 
-export function proxy(request: NextRequest) {
+function withRenewedCookie(response: NextResponse, token: string | null | undefined): NextResponse {
+  if (token) {
+    response.cookies.set(SESSION_COOKIE, token, sessionCookieOptions());
+  }
+  return response;
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  const session = decodeSession(request.cookies.get(SESSION_COOKIE)?.value);
+  const raw = request.cookies.get(SESSION_COOKIE)?.value;
+  const isApiApp = pathname.startsWith("/api/app/");
   const isAuthPage = pathname === "/connexion" || pathname === "/inscription";
-  const isProtected = ["/compte", "/officine", "/officines", "/rechercher", "/medicaments"].some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-  );
+  const isProtected = isApiApp || [
+    "/compte",
+    "/officine",
+    "/officines",
+    "/rechercher",
+    "/medicaments",
+    "/medecin",
+    "/plateforme"
+  ].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 
-  if (isProtected && !session) {
-    const target = new URL("/connexion", request.url);
+  const resolution = isProtected || isAuthPage || pathname === "/session-expiree"
+    ? await resolveSession(raw)
+    : { session: null, renewed: null, expired: false };
+
+  if (isApiApp) {
+    if (!resolution.session) {
+      return NextResponse.json(
+        { success: false, message: "Session requise ou expirée.", errorCode: "SESSION_EXPIRED" },
+        { status: 401 }
+      );
+    }
+    const forwardedHeaders = new Headers(request.headers);
+    if (!forwardedHeaders.has("x-active-space")) {
+      forwardedHeaders.set("x-active-space", normalizeActiveSpace(resolution.session.activeSpace));
+    }
+    return withRenewedCookie(
+      NextResponse.next({ request: { headers: forwardedHeaders } }),
+      resolution.renewed && encodeSession(resolution.renewed)
+    );
+  }
+
+  if (isProtected && !resolution.session) {
+    const target = new URL(resolution.expired ? "/session-expiree" : "/connexion", request.url);
     target.searchParams.set("next", `${pathname}${search}`);
     const response = NextResponse.redirect(target);
-    if (request.cookies.has(SESSION_COOKIE)) {
-      response.cookies.delete(SESSION_COOKIE);
-    }
+    if (raw) response.cookies.delete(SESSION_COOKIE);
     return response;
   }
 
-  if (isAuthPage && session) {
-    return NextResponse.redirect(new URL("/compte", request.url));
+  if (isAuthPage && resolution.session) {
+    return withRenewedCookie(
+      NextResponse.redirect(new URL("/compte", request.url)),
+      resolution.renewed && encodeSession(resolution.renewed)
+    );
   }
 
-  return NextResponse.next();
+  if (pathname === "/session-expiree" && resolution.session) {
+    return withRenewedCookie(
+      NextResponse.redirect(new URL("/compte", request.url)),
+      resolution.renewed && encodeSession(resolution.renewed)
+    );
+  }
+
+  return withRenewedCookie(
+    NextResponse.next(),
+    resolution.renewed && encodeSession(resolution.renewed)
+  );
 }
 
 export const config = {
@@ -34,7 +86,12 @@ export const config = {
     "/officines/:path*",
     "/rechercher/:path*",
     "/medicaments/:path*",
+    "/medecin/:path*",
+    "/plateforme/:path*",
+    "/api/app/:path*",
     "/connexion",
-    "/inscription"
+    "/inscription",
+    "/session-expiree",
+    "/acces-refuse"
   ]
 };
