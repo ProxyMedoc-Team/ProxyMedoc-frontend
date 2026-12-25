@@ -1,10 +1,30 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const SESSION_COOKIE = "pm_session";
-/** Durée maximale d'une session locale (PX-005 : 15 à 30 min, renouvelable via refresh_token). */
-export const SESSION_TTL_SECONDS = 15 * 60;
-/** On renouvelle avant l'échéance pour éviter une interruption visible. */
-export const SESSION_RENEW_THRESHOLD_SECONDS = 60;
+
+function readPositiveIntEnv(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
+}
+
+/**
+ * Durée de vie du cookie de session (contient access + refresh token).
+ * Longue par défaut pour éviter les déconnexions pendant le développement ;
+ * surchargeable via SESSION_COOKIE_TTL_SECONDS (secondes).
+ */
+export const SESSION_COOKIE_TTL_SECONDS = readPositiveIntEnv(
+  "SESSION_COOKIE_TTL_SECONDS",
+  30 * 24 * 60 * 60
+);
+/** Compat : ancienne constante, désormais alignée sur la durée du cookie. */
+export const SESSION_TTL_SECONDS = SESSION_COOKIE_TTL_SECONDS;
+/** On renouvelle l'access token avant son échéance pour éviter une interruption visible. */
+export const SESSION_RENEW_THRESHOLD_SECONDS = readPositiveIntEnv(
+  "SESSION_RENEW_THRESHOLD_SECONDS",
+  120
+);
 
 export const ACTIVE_SPACES = ["MOI", "MEDECIN", "OFFICINE", "PLATEFORME"] as const;
 export type ActiveSpace = (typeof ACTIVE_SPACES)[number];
@@ -44,7 +64,7 @@ function sign(value: string): string {
   return createHmac("sha256", secret()).update(value).digest("base64url");
 }
 
-export function sessionCookieOptions(maxAge = SESSION_TTL_SECONDS) {
+export function sessionCookieOptions(maxAge = SESSION_COOKIE_TTL_SECONDS) {
   return {
     httpOnly: true,
     sameSite: "lax" as const,
@@ -88,14 +108,13 @@ export function decodeExpiredSession(raw: string | undefined): SessionPayload | 
   return readSignedPayload(raw);
 }
 
-/** Échéance du cookie : jamais au-delà de l'access_token ni de 15 min. */
+/** Échéance locale de l'access token (sert à déclencher le refresh). */
 export function sessionExpiry(token: string): number {
-  const now = Math.floor(Date.now() / 1000);
-  return Math.min(now + SESSION_TTL_SECONDS, tokenExpiry(token));
+  return tokenExpiry(token);
 }
 
 export function tokenExpiry(token: string): number {
-  const fallback = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
+  const fallback = Math.floor(Date.now() / 1000) + SESSION_COOKIE_TTL_SECONDS;
   const parts = token.split(".");
   if (parts.length !== 3) return fallback;
   try {

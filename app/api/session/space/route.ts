@@ -73,9 +73,9 @@ export async function POST(request: NextRequest) {
     ...(resolution.renewed ?? session),
     activeSpace
   };
-  const maxAge = Math.max(1, nextSession.exp - Math.floor(Date.now() / 1000));
 
   const response = NextResponse.json({ activeSpace, landingPath });
-  setSessionCookie(response, encodeSession(nextSession), sessionCookieOptions(maxAge));
+  // Garder le cookie longtemps ; le renouvellement de l'access token est géré séparément.
+  setSessionCookie(response, encodeSession(nextSession), sessionCookieOptions());
   return response;
 }

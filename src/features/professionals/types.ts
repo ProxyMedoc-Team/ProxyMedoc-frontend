@@ -25,6 +25,7 @@ export type ProfessionalDossier = {
   licenseNumber: string | null;
   specialty: string | null;
   validUntil: string | null;
+  pharmacyId: string | null;
   decisionReason: string | null;
   expiresInDays: number | null;
   documents: ProfessionalDocument[];

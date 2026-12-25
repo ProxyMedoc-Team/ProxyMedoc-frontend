@@ -37,10 +37,8 @@ export async function GET(request: NextRequest) {
       tenantId: tokens.tenantId,
       exp: sessionExpiry(tokens.accessToken)
     };
-    setSessionCookie(response,
-      encodeSession(session),
-      sessionCookieOptions(Math.max(1, session.exp - Math.floor(Date.now() / 1000)))
-    );
+    // Le cookie vit longtemps (refresh token) ; l'exp du payload pilote le renouvellement.
+    setSessionCookie(response, encodeSession(session), sessionCookieOptions());
     return response;
   } catch (error) {
     console.error("[sso/callback]", error);
