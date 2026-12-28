@@ -23,6 +23,7 @@ export async function GET(request: NextRequest) {
   }
 
   const [profileResponse, membershipsResponse] = responses;
+  console.log("[debug] me:", profileResponse.status, "memberships:", membershipsResponse.status);
 
   if (profileResponse.status === 401 || membershipsResponse.status === 401) {
     const result = jsonError("Session expirée.", 401, { errorCode: "SESSION_EXPIRED" });
