@@ -23,6 +23,10 @@ type SuggestInputProps = {
 const CITIES = ["Douala", "Yaoundé"];
 const MIN_CHARS = 3;
 const DEBOUNCE_MS = 300;
+const OFFLINE_MESSAGE = "Une connexion est nécessaire pour rechercher.";
+const UNAVAILABLE_MESSAGE =
+  "Les suggestions sont momentanément indisponibles. Réessayez dans quelques instants.";
+const RATE_LIMIT_MESSAGE = "Trop de recherches en peu de temps. Patientez quelques instants.";
 
 function endpoint(kind: SuggestionKind): string {
   return kind === "medicine" ? "/api/search/suggest" : "/api/search/pharmacies";
@@ -67,6 +71,7 @@ export function SuggestInput({ kind, placeholder, defaultCity = "" }: SuggestInp
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(-1);
   const [searched, setSearched] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     function onPointerDown(event: PointerEvent) {
@@ -100,39 +105,57 @@ export function SuggestInput({ kind, placeholder, defaultCity = "" }: SuggestInp
       const params = new URLSearchParams({ q: trimmed });
       if (city) params.set("city", city);
 
+      function showError(message: string) {
+        setItems([]);
+        setOpen(false);
+        setSearched(false);
+        setLoading(false);
+        setError(message);
+      }
+
+      if (!navigator.onLine) {
+        showError(OFFLINE_MESSAGE);
+        return;
+      }
+
       fetch(`${endpoint(kind)}?${params.toString()}`, {
         signal: controller.signal,
         headers: { Accept: "application/json" }
       })
         .then(async response => {
-          if (!response.ok) return [] as Suggestion[];
-          const data = (await response.json().catch(() => [])) as unknown;
-          return toSuggestions(kind, data, city);
-        })
-        .then(results => {
           if (controller.signal.aborted) return;
-          setItems(results);
+          if (response.status === 401) {
+            const next = kind === "medicine" ? "/rechercher" : "/officines";
+            router.push(`/session-expiree?next=${encodeURIComponent(next)}`);
+            return;
+          }
+          if (!response.ok) {
+            showError(response.status === 429 ? RATE_LIMIT_MESSAGE : UNAVAILABLE_MESSAGE);
+            return;
+          }
+          const data = (await response.json()) as unknown;
+          if (controller.signal.aborted) return;
+          setItems(toSuggestions(kind, data, city));
           setActive(-1);
           setOpen(true);
           setSearched(true);
           setLoading(false);
+          setError(null);
         })
-        .catch(error => {
-          if ((error as Error).name === "AbortError") return;
-          setItems([]);
-          setOpen(true);
-          setSearched(true);
-          setLoading(false);
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          showError(navigator.onLine ? UNAVAILABLE_MESSAGE : OFFLINE_MESSAGE);
         });
     }, DEBOUNCE_MS);
 
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [kind, query, city]);
+  }, [kind, query, city, router]);
 
   function updateQuery(next: string) {
     setQuery(next);
+    setError(null);
     if (next.trim().length < MIN_CHARS) {
       setItems([]);
       setOpen(false);
@@ -146,6 +169,7 @@ export function SuggestInput({ kind, placeholder, defaultCity = "" }: SuggestInp
 
   function updateCity(next: string) {
     setCity(next);
+    setError(null);
     if (query.trim().length >= MIN_CHARS) {
       setLoading(true);
       setActive(-1);
@@ -181,8 +205,13 @@ export function SuggestInput({ kind, placeholder, defaultCity = "" }: SuggestInp
     status = "Recherche…";
   } else if (trimmed.length > 0 && trimmed.length < MIN_CHARS) {
     status = `${MIN_CHARS} caractères minimum.`;
+  } else if (error) {
+    status = error;
   } else if (searched && items.length === 0) {
-    status = "Aucun résultat — vérifiez l'orthographe.";
+    status =
+      kind === "medicine"
+        ? "Aucun médicament trouvé. Vérifiez l'orthographe."
+        : "Aucune pharmacie trouvée. Vérifiez l'orthographe.";
   }
 
   return (

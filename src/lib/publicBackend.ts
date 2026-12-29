@@ -1,11 +1,14 @@
 const DEFAULT_TIMEOUT_MS = 8_000;
 
+/** Soit des données, soit la raison de l'échec (code HTTP). */
+export type PublicResult<T> = { ok: true; data: T } | { ok: false; status: number };
+
 function backendUrl(): string {
   return (process.env.BACKEND_URL ?? "http://localhost:8080").replace(/\/$/, "");
 }
 
 /** Appel authentifié aux lectures publiques du backend (D-LAND4 : recherche réservée aux comptes). */
-export async function fetchPublic<T>(path: string, token: string): Promise<T | null> {
+export async function fetchPublicResult<T>(path: string, token: string): Promise<PublicResult<T>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
   try {
@@ -19,11 +22,18 @@ export async function fetchPublic<T>(path: string, token: string): Promise<T | n
       },
       signal: controller.signal
     });
-    if (!response.ok) return null;
-    return (await response.json()) as T;
+    if (!response.ok) return { ok: false, status: response.status };
+    return { ok: true, data: (await response.json()) as T };
   } catch {
-    return null;
+    // Backend injoignable, délai dépassé ou réponse illisible.
+    return { ok: false, status: 502 };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Version simplifiée, pour les pages qui ne distinguent pas les erreurs. */
+export async function fetchPublic<T>(path: string, token: string): Promise<T | null> {
+  const result = await fetchPublicResult<T>(path, token);
+  return result.ok ? result.data : null;
 }

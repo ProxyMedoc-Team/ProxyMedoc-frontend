@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  availabilityLabel,
-  availabilityTone,
-  formatFcfa,
-  type MedicineOffer
-} from "@/features/search/types";
-import { ReserveButton } from "@/features/reservations/ReserveButton";
-import { fetchPublic } from "@/lib/publicBackend";
+import { redirect } from "next/navigation";
+import { OfferList } from "@/features/search/OfferList";
+import type { MedicineOffer, PharmacySummary } from "@/features/search/types";
+import { fetchPublic, fetchPublicResult } from "@/lib/publicBackend";
 import { requireSession } from "@/lib/dal";
 
 export const dynamic = "force-dynamic";
@@ -33,9 +29,10 @@ export default async function MedicamentPage({ searchParams }: PageProps) {
   const query = new URLSearchParams({ groupingKey });
   if (city) query.set("city", city);
 
-  const offers = groupingKey
-    ? (await fetchPublic<MedicineOffer[]>(`/api/public/search/offers?${query.toString()}`, session.token)) ?? []
-    : [];
+  const result = groupingKey
+    ? await fetchPublicResult<MedicineOffer[]>(`/api/public/search/offers?${query.toString()}`, session.token)
+    : null;
+  const offers = result?.ok ? result.data : [];
 
   if (!groupingKey) {
     return (
@@ -48,9 +45,24 @@ export default async function MedicamentPage({ searchParams }: PageProps) {
     );
   }
 
-  const first = offers[0];
-  const authenticated = true;
+  // Une erreur n'est pas une absence d'offres : on la traite avant.
+  if (result && !result.ok) {
+    if (result.status === 401) redirect("/session-expiree");
+    return (
+      <div className="stack">
+        <p className="alert alert--error" role="alert">
+          {result.status === 429
+            ? "Trop de recherches en peu de temps. Patientez quelques instants."
+            : "Les résultats sont momentanément indisponibles. Réessayez dans quelques instants."}
+        </p>
+        <a className="button button--primary" href={`/medicaments?${query.toString()}`}>
+          Réessayer
+        </a>
+      </div>
+    );
+  }
 
+  const first = offers[0];
   if (!first) {
     return (
       <div className="stack">
@@ -64,8 +76,20 @@ export default async function MedicamentPage({ searchParams }: PageProps) {
     );
   }
 
-  const currentPath = `/medicaments?${query.toString()}`;
-
+  // 20 offres au plus : une requête par officine pour obtenir ses coordonnées.
+  const located = await Promise.all(
+    offers.slice(0, 20).map(async offer => {
+      const pharmacy = await fetchPublic<PharmacySummary>(
+        `/api/public/pharmacies/${offer.pharmacyId}`,
+        session.token
+      );
+      return {
+        ...offer,
+        latitude: pharmacy?.latitude ?? null,
+        longitude: pharmacy?.longitude ?? null
+      };
+    })
+  );
   return (
     <div className="stack">
       <Link className="small" href="/rechercher">
@@ -94,45 +118,7 @@ export default async function MedicamentPage({ searchParams }: PageProps) {
         </p>
       </header>
 
-      <section className="stack">
-        <h2>
-          {offers.length} offre{offers.length > 1 ? "s" : ""} disponible
-          {offers.length > 1 ? "s" : ""}
-        </h2>
-        <ul className="offer-list offer-list--split">
-          {offers.map(offer => (
-            <li className="offer" key={`${offer.pharmacyId}-${offer.medicineId}`}>
-              <div className="stack stack--tight">
-                <h3>
-                  <Link href={`/officines/${offer.pharmacyId}`}>{offer.pharmacyName}</Link>
-                </h3>
-                <p className="small muted">
-                  {offer.addressLine ?? offer.district ?? "Adresse à confirmer"} · {offer.city}
-                </p>
-                <div className="offer__meta">
-                  <span className={`badge ${availabilityTone(offer.availability)}`}>
-                    {availabilityLabel(offer.availability)}
-                  </span>
-                  {offer.onDuty ? <span className="badge">De garde</span> : null}
-                  {offer.district ? (
-                    <span className="badge badge--muted">{offer.district}</span>
-                  ) : null}
-                </div>
-              </div>
-              <div className="offer__price">
-                <p className="price">{formatFcfa(offer.priceFcfa)}</p>
-                <ReserveButton
-                  pharmacyId={offer.pharmacyId}
-                  medicineId={offer.medicineId}
-                  medicineName={offer.medicineName}
-                  authenticated={authenticated}
-                  nextPath={currentPath}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <OfferList offers={located} />
     </div>
   );
 }

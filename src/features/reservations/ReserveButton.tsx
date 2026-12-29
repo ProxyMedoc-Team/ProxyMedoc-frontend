@@ -1,40 +1,31 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { formatFcfa } from "@/features/search/types";
 import { useRouter } from "next/navigation";
 
 type ReserveButtonProps = {
   pharmacyId: string;
   medicineId: string;
   medicineName: string;
-  authenticated: boolean;
-  nextPath: string;
+  pharmacyName: string;
+  unitPrice: number;
+  maxQuantity: number;
 };
 
 export function ReserveButton({
   pharmacyId,
   medicineId,
   medicineName,
-  authenticated,
-  nextPath
+  pharmacyName,
+  unitPrice,
+  maxQuantity
 }: ReserveButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  if (!authenticated) {
-    return (
-      <Link
-        className="button button--primary"
-        href={`/connexion?next=${encodeURIComponent(nextPath)}`}
-      >
-        Se connecter pour réserver
-      </Link>
-    );
-  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -90,13 +81,17 @@ export function ReserveButton({
           value={quantity}
           onChange={event => setQuantity(Number(event.target.value))}
         >
-          {[1, 2, 3, 4, 5].map(value => (
+          {Array.from({ length: maxQuantity }, (_, index) => index + 1).map(value => (
             <option value={value} key={value}>
               {value}
             </option>
           ))}
         </select>
       </div>
+      <p className="small">
+        Vérifiez votre demande : {quantity} × {medicineName} chez {pharmacyName}, total estimé{" "}
+        <strong>{formatFcfa(quantity * unitPrice)}</strong>. La pharmacie doit encore l’accepter.
+      </p>
       {error ? (
         <p className="alert alert--error" role="alert" aria-live="polite">
           {error}
@@ -104,7 +99,7 @@ export function ReserveButton({
       ) : null}
       <div className="row">
         <button className="button button--primary" type="submit" disabled={pending}>
-          {pending ? "Réservation…" : "Confirmer"}
+          {pending ? "Envoi…" : "Envoyer la demande"}
         </button>
         <button
           className="button button--ghost"
