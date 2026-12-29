@@ -1796,3 +1796,18 @@ textarea::placeholder {
     font-size: 12px;
   }
 }
+
+/* Fenêtre de confirmation */
+.dialog {
+  margin: auto;
+  width: min(480px, calc(100vw - 32px));
+  color: inherit;
+}
+
+.dialog:not([open]) {
+  display: none;
+}
+
+.dialog::backdrop {
+  background: rgba(17, 36, 26, 0.45);
+}

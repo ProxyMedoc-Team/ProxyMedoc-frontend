@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -111,6 +112,12 @@ export function ProfessionalDossierScreen({ dossier, initialKind, activeSpace }:
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (submitted) dialogRef.current?.showModal();
+  }, [submitted]);
 
   const spaceHeaders = { "X-Active-Space": activeSpace };
 
@@ -256,6 +263,7 @@ export function ProfessionalDossierScreen({ dossier, initialKind, activeSpace }:
       if (!response.ok) { setSubmitError(data.message ?? "Le dossier n'a pas pu être soumis."); return; }
       const updated = await refreshDossier();
       setSuccess(updated?.status === "EN_ATTENTE" || data.status === "EN_ATTENTE" ? "Votre dossier a été soumis et est en attente de validation." : "Votre dossier a été soumis.");
+      setSubmitted(true);
     } catch (e) { setSubmitError(e instanceof Error ? e.message : "Service momentanément injoignable."); }
     finally { setSubmitting(false); }
   }
@@ -403,6 +411,28 @@ export function ProfessionalDossierScreen({ dossier, initialKind, activeSpace }:
           </div>
         </form>
       </section>
+
+      {submitted ? (
+        <dialog
+          ref={dialogRef}
+          className="card dialog stack"
+          aria-labelledby="submitted-title"
+          aria-describedby="submitted-text"
+          onClose={() => setSubmitted(false)}
+        >
+          <h2 id="submitted-title">Demande envoyée</h2>
+          <p id="submitted-text">
+            Votre dossier a bien été transmis. L&apos;équipe Proxymedoc va le vérifier ; vous pouvez
+            suivre son statut sur cette page.
+          </p>
+          <div className="row">
+            <Link className="button" href="/compte">Retour au tableau de bord</Link>
+            <button className="button button--ghost" type="button" onClick={() => dialogRef.current?.close()}>
+              Voir mon dossier
+            </button>
+          </div>
+        </dialog>
+      ) : null}
     </div>
   );
 }
