@@ -6,9 +6,8 @@ import { useRouter } from "next/navigation";
 type Membership = { space?: string; role?: string; status?: string };
 
 type SessionMe = {
-  actorId: string | null;
-  contact: { fullName?: string | null; email?: string | null; phone?: string | null };
-  memberships?: Array<Record<string, unknown>>;
+  profile?: unknown;
+  memberships?: unknown;
 };
 
 type PatientProfile = {
@@ -144,9 +143,20 @@ export function ProfilePanel({ actorId }: { actorId: string | null }) {
 
   const meRecord = asRecord(me);
   const memberships = membershipsOf(meRecord?.memberships);
-  const fullName = me?.contact?.fullName ?? text(asRecord(meRecord?.contact), ["fullName", "name"]) ?? "—";
-  const email = me?.contact?.email ?? "—";
-  const phone = me?.contact?.phone ?? "—";
+  // /api/session/me renvoie { profile, memberships } : profile est la réponse du Kernel,
+  // éventuellement enveloppée dans « data » (même logique que KernelIdentityAdapter côté backend).
+  const root = asRecord(meRecord?.profile);
+  const user = asRecord(root?.data) ?? root;
+  const contact = asRecord(user?.contact);
+  const composedName = [text(user, ["firstName", "givenName"]), text(user, ["lastName", "familyName"])]
+    .filter(Boolean)
+    .join(" ");
+  const fullName = text(user, ["displayName", "fullName", "name"]) ?? (composedName || "—");
+  const email = text(user, ["email", "mail"]) ?? text(contact, ["email"]) ?? "—";
+  const phone =
+    text(user, ["phone", "phoneNumber", "mobile"]) ??
+    text(contact, ["phone", "phoneNumber", "mobile"]) ??
+    "—";
   const isDoctorValidated = dossier?.kind === "MEDECIN" && dossier?.status === "VALIDE";
   const isPharmacistValidated = dossier?.kind === "PHARMACIEN" && dossier?.status === "VALIDE";
   const isProfessionalValidated = isDoctorValidated || isPharmacistValidated;
@@ -166,7 +176,7 @@ export function ProfilePanel({ actorId }: { actorId: string | null }) {
           <dt>Nom</dt><dd>{fullName}</dd>
           <dt>Email</dt><dd>{email}</dd>
           <dt>Téléphone</dt><dd>{phone}</dd>
-          <dt>Identifiant acteur</dt><dd className="mono">{actorId ?? me?.actorId ?? "—"}</dd>
+          <dt>Identifiant acteur</dt><dd className="mono">{actorId ?? "—"}</dd>
         </dl>
       </section>
 
