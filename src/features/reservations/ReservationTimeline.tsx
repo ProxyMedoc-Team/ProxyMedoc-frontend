@@ -5,40 +5,26 @@ const STEPS = [
     meta: "L'officine vérifie la disponibilité."
   },
   {
-    status: "DELAI_PROPOSE",
-    label: "Délai proposé",
-    meta: "Répondez au délai proposé par l'officine."
-  },
-  {
-    status: "CONFIRMEE",
-    label: "Acceptée",
-    meta: "Votre réservation est acceptée."
-  },
-  {
-    status: "EN_PREPARATION",
-    label: "En préparation",
-    meta: "L'officine prépare votre commande."
-  },
-  {
-    status: "PRETE",
-    label: "Prête au retrait",
-    meta: "Présentez votre code à l'officine."
+    status: "VALIDE",
+    label: "Validée · à retirer",
+    meta: "Les boîtes vous sont réservées jusqu'à la date limite."
   },
   {
     status: "RETIREE",
     label: "Retirée",
-    meta: "La réservation est terminée."
+    meta: "Les médicaments ont été remis au comptoir."
   }
 ];
 
 export function ReservationTimeline({ status }: { status: string }) {
-  const currentIndex = STEPS.findIndex(step => step.status === status);
+  const steps = STEPS;
+  const currentIndex = steps.findIndex(step => step.status === status);
   if (currentIndex < 0) return null;
 
   return (
     <ol className="timeline" aria-label="Progression de la réservation">
-      {STEPS.map((step, index) => {
-        const reached = index <= currentIndex;
+      {steps.map((step, index) => {
+        const reached = index < currentIndex || status === "RETIREE";
         const current = index === currentIndex;
         return (
           <li

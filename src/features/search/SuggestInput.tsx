@@ -18,6 +18,8 @@ type SuggestInputProps = {
   kind: SuggestionKind;
   placeholder: string;
   defaultCity?: string;
+  /** Texte de départ, par exemple saisi sur la page d'accueil (paramètre « q »). */
+  defaultQuery?: string;
 };
 
 const CITIES = ["Douala", "Yaoundé"];
@@ -32,8 +34,9 @@ function endpoint(kind: SuggestionKind): string {
   return kind === "medicine" ? "/api/search/suggest" : "/api/search/pharmacies";
 }
 
-function medicineHref(groupingKey: string, city: string): string {
-  const params = new URLSearchParams({ groupingKey });
+function medicineHref(groupingKey: string, city: string, name: string): string {
+  // Le backend cherche par texte (q) ; groupingKey isole ensuite le bon dosage et la bonne forme.
+  const params = new URLSearchParams({ q: name, groupingKey });
   if (city) params.set("city", city);
   return `/medicaments?${params.toString()}`;
 }
@@ -45,7 +48,7 @@ function toSuggestions(kind: SuggestionKind, data: unknown, city: string): Sugge
       id: item.groupingKey,
       label: item.name,
       hint: [item.dci, item.form, item.dosage].filter(Boolean).join(" · "),
-      href: medicineHref(item.groupingKey, city)
+      href: medicineHref(item.groupingKey, city, item.name)
     }));
   }
   return (data as PharmacySuggestion[]).map(item => ({
@@ -56,7 +59,7 @@ function toSuggestions(kind: SuggestionKind, data: unknown, city: string): Sugge
   }));
 }
 
-export function SuggestInput({ kind, placeholder, defaultCity = "" }: SuggestInputProps) {
+export function SuggestInput({ kind, placeholder, defaultCity = "", defaultQuery = "" }: SuggestInputProps) {
   const router = useRouter();
   const inputId = useId();
   const listId = `${inputId}-list`;
@@ -64,7 +67,7 @@ export function SuggestInput({ kind, placeholder, defaultCity = "" }: SuggestInp
   const abortRef = useRef<AbortController | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(defaultQuery);
   const [city, setCity] = useState(defaultCity);
   const [items, setItems] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);

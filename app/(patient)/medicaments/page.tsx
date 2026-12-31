@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { OfferList } from "@/features/search/OfferList";
-import type { MedicineOffer, PharmacySummary } from "@/features/search/types";
-import { fetchPublic, fetchPublicResult } from "@/lib/publicBackend";
 import { requireSession } from "@/lib/dal";
+import { rechercherOffres } from "@/lib/proxymedoc/serveur";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 type PageProps = {
-  searchParams: Promise<{ groupingKey?: string | string[]; city?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; groupingKey?: string | string[]; city?: string | string[] }>;
 };
 
 function single(value: string | string[] | undefined): string {
@@ -23,20 +22,25 @@ function single(value: string | string[] | undefined): string {
 export default async function MedicamentPage({ searchParams }: PageProps) {
   const session = await requireSession();
   const params = await searchParams;
+  const q = single(params.q).slice(0, 100);
   const groupingKey = single(params.groupingKey);
   const city = single(params.city);
 
-  const query = new URLSearchParams({ groupingKey });
+  const query = new URLSearchParams({ q, groupingKey });
   if (city) query.set("city", city);
 
-  const result = groupingKey
-    ? await fetchPublicResult<MedicineOffer[]>(`/api/public/search/offers?${query.toString()}`, session.token)
-    : null;
-  const offers = result?.ok ? result.data : [];
+  // GET /api/recherche?q= ; on garde le dosage et la forme choisis, et la ville si elle est demandée.
+  const result = q ? await rechercherOffres(session, q) : null;
+  const sansAccent = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const offers = (result?.ok ? result.data : []).filter(
+    offer =>
+      (!groupingKey || offer.groupingKey === groupingKey) &&
+      (!city || sansAccent(`${offer.addressLine ?? ""} ${offer.city}`).includes(sansAccent(city)))
+  );
 
-  if (!groupingKey) {
+  if (!q) {
     return (
-      <div className="stack">
+      <div className="espace espace--serre">
         <p className="empty">Choisissez un médicament depuis la recherche.</p>
         <Link className="button button--primary" href="/rechercher">
           Rechercher un médicament
@@ -49,7 +53,7 @@ export default async function MedicamentPage({ searchParams }: PageProps) {
   if (result && !result.ok) {
     if (result.status === 401) redirect("/session-expiree");
     return (
-      <div className="stack">
+      <div className="espace espace--serre">
         <p className="alert alert--error" role="alert">
           {result.status === 429
             ? "Trop de recherches en peu de temps. Patientez quelques instants."
@@ -65,7 +69,7 @@ export default async function MedicamentPage({ searchParams }: PageProps) {
   const first = offers[0];
   if (!first) {
     return (
-      <div className="stack">
+      <div className="espace espace--serre">
         <p className="empty">
           Aucune offre disponible pour ce médicament{city ? ` à ${city}` : ""} pour le moment.
         </p>
@@ -76,46 +80,33 @@ export default async function MedicamentPage({ searchParams }: PageProps) {
     );
   }
 
-  // 20 offres au plus : une requête par officine pour obtenir ses coordonnées.
-  const located = await Promise.all(
-    offers.slice(0, 20).map(async offer => {
-      const pharmacy = await fetchPublic<PharmacySummary>(
-        `/api/public/pharmacies/${offer.pharmacyId}`,
-        session.token
-      );
-      return {
-        ...offer,
-        latitude: pharmacy?.latitude ?? null,
-        longitude: pharmacy?.longitude ?? null
-      };
-    })
-  );
+  // Les coordonnées de l'officine sont déjà dans chaque résultat de recherche.
+  const located = offers
+    .slice(0, 50)
+    .map(offer => ({ ...offer, latitude: offer.latitude ?? null, longitude: offer.longitude ?? null }));
   return (
-    <div className="stack">
-      <Link className="small" href="/rechercher">
+    <div className="espace espace--serre">
+      <Link className="espace__retour" href="/rechercher">
         ← Nouvelle recherche
       </Link>
 
-      <header className="card stack">
-        <div className="row row--between">
-          <div>
-            <span className="eyebrow">Médicament</span>
-            <h1>{first.medicineName}</h1>
-            <p className="small muted">
-              {first.dci} · {first.form} · {first.dosage}
-              {first.lab ? ` · ${first.lab}` : ""}
-            </p>
-          </div>
-          {first.prescriptionRequired ? (
-            <span className="badge badge--warning">Ordonnance requise</span>
-          ) : (
-            <span className="badge">Sans ordonnance</span>
-          )}
+      <header className="resultats__tete">
+        <div>
+          <h1 className="resultats__titre">
+            {first.medicineName} <span>{first.dosage}</span>
+          </h1>
+          <p className="muted">
+            {offers.length} offre{offers.length > 1 ? "s" : ""} disponible{offers.length > 1 ? "s" : ""} ·{" "}
+            {first.prescriptionRequired ? "ordonnance requise" : "sans ordonnance"}
+            {city ? ` · ${city}` : ""}
+          </p>
+          <p className="small muted">
+            {[first.dci, first.form].filter(Boolean).join(" · ")}
+          </p>
         </div>
-        <p className="small muted">
-          Prix et disponibilité publiés par chaque officine. Le retrait se fait sur place, avec un
-          code de retrait.
-        </p>
+        {first.prescriptionRequired ? (
+          <span className="badge badge--warning">Ordonnance requise</span>
+        ) : null}
       </header>
 
       <OfferList offers={located} />

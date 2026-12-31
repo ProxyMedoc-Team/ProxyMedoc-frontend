@@ -1,31 +1,12 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { authedBackendJson } from "@/lib/backendSession";
+import { authedBackendFetch, authedBackendJson } from "@/lib/backendSession";
+import { atterrissage, corpsContexte, messageErreur } from "@/lib/proxymedoc/mapping";
 import { isSameOrigin, jsonError } from "@/lib/http";
 import { encodeSession, isActiveSpace, normalizeActiveSpace, sessionCookieOptions, readSessionCookie, setSessionCookie, clearSessionCookie } from "@/lib/session";
 import { resolveSession } from "@/lib/sessionRefresh";
 
-type SwitchResponse = {
-  activeSpace?: unknown;
-  landingPath?: unknown;
-};
-
-function safeLandingPath(value: unknown, space: string): string {
-  if (
-    typeof value === "string" &&
-    value.startsWith("/") &&
-    !value.startsWith("//") &&
-    !value.includes("\\")
-  ) {
-    return value;
-  }
-  if (space === "OFFICINE") return "/officine";
-  if (space === "PLATEFORME") return "/plateforme";
-  if (space === "MEDECIN") return "/medecin";
-  return "/compte";
-}
-
-/** Change l'espace actif revalidé par le backend, puis réécrit le cookie de session signé. */
+/** Change le contexte actif côté backend (POST /api/auth/contexte), puis réécrit le cookie de session signé. */
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) {
     return jsonError("Requête refusée.", 403);
@@ -44,31 +25,36 @@ export async function POST(request: NextRequest) {
   const requestedSpace = normalizeActiveSpace(body.space);
   const currentSpace = normalizeActiveSpace(session.activeSpace);
 
-  // Le backend revalide l'appartenance à l'espace (PX-016/022) et renvoie l'atterrissage.
-  const result = await authedBackendJson<SwitchResponse>(
-    session,
-    "/api/spaces/switch",
-    { space: requestedSpace },
-    currentSpace
-  );
-
-  if (!result.ok) {
-    if (result.status === 401) {
+  // Le backend décide : on choisit un de ses contextes (patient ou officine) avec POST /api/auth/contexte,
+  // qui revalide l'appartenance et vaut dès la requête suivante.
+  const contextes = await authedBackendFetch<unknown>(session, "/api/auth/contextes", currentSpace);
+  if (!contextes.ok) {
+    if (contextes.status === 401) {
       const response = jsonError("Session expirée.", 401, { errorCode: "SESSION_EXPIRED" });
       clearSessionCookie(response);
       return response;
     }
-    const message =
-      typeof result.data?.message === "string" && result.data.message.trim()
-        ? result.data.message
-        : "Changement d'espace refusé.";
-    return jsonError(message, result.status);
+    return jsonError("Vos espaces ne peuvent pas être chargés pour le moment.", contextes.status);
+  }
+  const corps = corpsContexte(contextes.data, requestedSpace);
+  if (!corps) {
+    return jsonError("Votre compte n'a pas accès à cet espace.", 403);
+  }
+  // Médecin et plateforme dépendent du rôle du compte, pas d'un contexte d'officine.
+  if (requestedSpace === "MOI" || requestedSpace === "OFFICINE") {
+    const result = await authedBackendJson<unknown>(session, "/api/auth/contexte", corps, currentSpace);
+    if (!result.ok) {
+      if (result.status === 401) {
+        const response = jsonError("Session expirée.", 401, { errorCode: "SESSION_EXPIRED" });
+        clearSessionCookie(response);
+        return response;
+      }
+      return jsonError(messageErreur(result.data, "Changement d'espace refusé."), result.status);
+    }
   }
 
-  const activeSpace = isActiveSpace(result.data?.activeSpace)
-    ? normalizeActiveSpace(result.data.activeSpace)
-    : requestedSpace;
-  const landingPath = safeLandingPath(result.data?.landingPath, activeSpace);
+  const activeSpace = requestedSpace;
+  const landingPath = atterrissage(activeSpace);
   const nextSession = {
     ...(resolution.renewed ?? session),
     activeSpace

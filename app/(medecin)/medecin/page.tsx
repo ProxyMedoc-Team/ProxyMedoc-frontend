@@ -20,7 +20,7 @@ export default function MedecinPage() {
       <section className="card stack stack--tight">
         <h2>Espace en préparation</h2>
         <p className="small muted">
-          Votre dossier professionnel est vérifié par l&apos;équipe Proxymedoc avant l&apos;ouverture
+          Votre dossier professionnel est vérifié par l&apos;équipe ProxyMédoc avant l&apos;ouverture
           des fonctionnalités médecin.
         </p>
         <div className="row">

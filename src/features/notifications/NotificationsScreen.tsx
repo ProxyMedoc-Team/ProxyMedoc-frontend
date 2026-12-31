@@ -23,8 +23,8 @@ export function NotificationsScreen({ space, initialNotifications }: Props) {
     setError(null);
     startTransition(async () => {
       const response = await fetch(
-        "/api/app/api/notifications/read-all",
-        { method: "POST", headers: { "X-Active-Space": space } }
+        "/api/app/api/notifications/me/lues",
+        { method: "PATCH", headers: { "X-Active-Space": space } }
       ).catch(() => null);
       if (!response?.ok) {
         setError("Impossible de marquer les notifications comme lues.");
@@ -39,33 +39,28 @@ export function NotificationsScreen({ space, initialNotifications }: Props) {
     setNotifications(current =>
       current.map(item => (item.id === notification.id ? { ...item, read: true } : item))
     );
-    void fetch(`/api/app/api/notifications/${encodeURIComponent(notification.id)}/read`, {
-      method: "POST",
+    void fetch(`/api/app/api/notifications/${encodeURIComponent(notification.id)}/lue`, {
+      method: "PATCH",
       headers: { "X-Active-Space": space }
     }).catch(() => undefined);
   }
 
   return (
-    <div className="stack">
-      <header className="stack stack--tight">
-        <div className="row row--between">
-          <div>
-            <span className="eyebrow">Notifications</span>
-            <h1>{unread > 0 ? `${unread} non lue${unread > 1 ? "s" : ""}` : "Tout est à jour"}</h1>
-          </div>
-          <button
-            className="button button--ghost"
+    <div className="espace espace--serre notifications">
+      <header className="espace__tete">
+        <h1>{unread > 0 ? `${unread} non lue${unread > 1 ? "s" : ""}.` : "Tout est à jour."}</h1>
+        <button
+            className="button button--contour"
             type="button"
             onClick={markAllRead}
             disabled={pending || unread === 0}
           >
             Tout marquer comme lu
           </button>
-        </div>
-        <p className="lead">
-          Les informations sensibles, comme le code de retrait, restent dans cet espace privé.
-        </p>
       </header>
+      <p className="espace__note">
+        Les informations sensibles, comme le code de retrait, restent dans cet espace privé.
+      </p>
 
       {error ? (
         <p className="alert alert--error" role="alert">
@@ -86,16 +81,21 @@ export function NotificationsScreen({ space, initialNotifications }: Props) {
           {notifications.map(notification => {
             const content = (
               <>
-                <div className="row row--between">
-                  <strong>{notification.title}</strong>
-                  {!notification.read ? (
-                    <span className="notification-dot" aria-label="Non lue" />
-                  ) : null}
-                </div>
-                {notification.body ? <p>{notification.body}</p> : null}
-                <span className="small muted">
-                  {formatNotificationDate(notification.createdAt)}
+                <span className="notification-item__icone" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+                    <path d={notification.read ? "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01" : "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"} />
+                  </svg>
                 </span>
+                <span className="notification-item__texte">
+                  <strong>{notification.title}</strong>
+                  {notification.body ? <span>{notification.body}</span> : null}
+                  <span className="notification-item__date">
+                    {formatNotificationDate(notification.createdAt)}
+                  </span>
+                </span>
+                {!notification.read ? (
+                  <span className="notification-dot" role="img" aria-label="Non lue" />
+                ) : null}
               </>
             );
             return (

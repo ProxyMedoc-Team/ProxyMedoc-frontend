@@ -36,7 +36,7 @@ self.addEventListener("push", event => {
   } catch {
     payload = {};
   }
-  const title = typeof payload.title === "string" ? payload.title : "Proxymedoc";
+  const title = typeof payload.title === "string" ? payload.title : "ProxyMédoc";
   const body =
     typeof payload.body === "string" ? payload.body : "Vous avez une nouvelle activité.";
   const targetPath = typeof payload.targetPath === "string" ? payload.targetPath : "/compte";

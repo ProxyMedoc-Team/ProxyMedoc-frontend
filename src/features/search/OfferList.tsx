@@ -19,13 +19,22 @@ function distanceKm(from: Position, offer: LocatedOffer): number | null {
   return 12742 * Math.asin(Math.sqrt(a));
 }
 
+/** Prix sans l'unité, pour l'afficher en grand. */
+function montant(value: number): string {
+  return new Intl.NumberFormat("fr-FR").format(value);
+}
+
 export function OfferList({ offers }: { offers: LocatedOffer[] }) {
   const [position, setPosition] = useState<Position | null>(null);
   const [sort, setSort] = useState<"distance" | "price">("price");
   const [message, setMessage] = useState("");
 
   // La position reste dans le navigateur : elle n'est pas envoyée au serveur.
-  function locate() {
+  function trierParDistance() {
+    if (position) {
+      setSort("distance");
+      return;
+    }
     if (!navigator.geolocation) {
       setMessage("Votre navigateur ne permet pas la géolocalisation.");
       return;
@@ -37,7 +46,7 @@ export function OfferList({ offers }: { offers: LocatedOffer[] }) {
         setSort("distance");
         setMessage("Distances à vol d’oiseau depuis votre position.");
       },
-      () => setMessage("Position indisponible. Les pharmacies restent classées par prix."),
+      () => setMessage("Position indisponible. Les officines restent classées par prix."),
       { timeout: 10000 }
     );
   }
@@ -51,47 +60,62 @@ export function OfferList({ offers }: { offers: LocatedOffer[] }) {
     );
 
   return (
-    <section className="stack">
-      <p className="small muted">Votre position sert à calculer les distances.</p>
-      <div className="row">
-        <button className="button button--ghost" type="button" onClick={locate}>
-          Partager ma position
-        </button>
-        {position ? (
+    <section className="offres">
+      <div className="offres__outils">
+        <div className="tabs" role="group" aria-label="Trier par">
           <button
-            className="button button--ghost"
             type="button"
-            onClick={() => setSort(sort === "distance" ? "price" : "distance")}
+            className={`tab${sort === "price" ? " tab--active" : ""}`}
+            aria-pressed={sort === "price"}
+            onClick={() => setSort("price")}
           >
-            Trier par {sort === "distance" ? "prix" : "distance"}
+            Moins chères
           </button>
-        ) : null}
+          <button
+            type="button"
+            className={`tab${sort === "distance" ? " tab--active" : ""}`}
+            aria-pressed={sort === "distance"}
+            onClick={trierParDistance}
+          >
+            Plus proches
+          </button>
+        </div>
+        <p className="small muted" aria-live="polite">
+          {message || "« Plus proches » utilise votre position, qui reste dans votre navigateur."}
+        </p>
       </div>
-      <p className="small" aria-live="polite">{message}</p>
-      <ul className="offer-list offer-list--split">
+      <ul className="offres__grille">
         {rows.map(({ offer, km }) => (
-          <li className="offer" key={`${offer.pharmacyId}-${offer.medicineId}`}>
-            <div className="stack stack--tight">
-              <h3>{offer.pharmacyName}</h3>
-              <p className="small muted">
-                {offer.district ? `${offer.district} · ` : ""}
+          <li className="offre" key={`${offer.pharmacyId}-${offer.medicineId}`}>
+            <div className="offre__haut">
+              <span className={`badge ${offer.onDuty ? "badge--warning" : "badge--soft"}`}>
+                {offer.onDuty ? "De garde" : "Disponible"}
+              </span>
+              {km !== null ? <span className="offre__distance">{km.toFixed(1).replace(".", ",")} km</span> : null}
+            </div>
+            <div className="offre__officine">
+              <Link href={`/officines/${offer.pharmacyId}`}>{offer.pharmacyName}</Link>
+              <span>
+                {offer.addressLine ?? offer.district ?? ""}
+                {offer.addressLine || offer.district ? " · " : ""}
                 {offer.city}
-              </p>
-              {offer.onDuty ? <span className="badge">De garde</span> : null}
+              </span>
             </div>
-            <div className="offer__price">
-              <p className="price">{formatFcfa(offer.priceFcfa)}</p>
-              {km !== null ? <p className="small">{km.toFixed(1).replace(".", ",")} km</p> : null}
-              <Link
-                className="button button--primary"
-                href={`/medicaments/${offer.pharmacyId}?groupingKey=${encodeURIComponent(offer.groupingKey)}`}
-              >
-                Détails
-              </Link>
-            </div>
+            <span className="offre__prix" aria-label={formatFcfa(offer.priceFcfa)}>
+              {montant(offer.priceFcfa)} <span>FCFA</span>
+            </span>
+            <Link
+              className="button button--contour"
+              href={`/medicaments/${offer.pharmacyId}?groupingKey=${encodeURIComponent(offer.groupingKey)}`}
+            >
+              Réserver
+            </Link>
           </li>
         ))}
       </ul>
+      <p className="small muted">
+        Les quantités exactes en stock ne sont pas affichées : seule la disponibilité est indiquée.
+      </p>
     </section>
   );
 }

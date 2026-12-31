@@ -1,158 +1,227 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { RechercheAccueil } from "@/features/search/RechercheAccueil";
 import { getSession } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "Accueil"
 };
 
-const STEPS = [
+/* Contenus repris de l'écran « Main » de la maquette (proxymedoc-maquette-complete.html). */
+
+const CODE_EXEMPLE = ["7", "2", "4", "8", "3", "1"];
+
+// Quartiers du bandeau défilant (prototype « version motion »).
+const QUARTIERS = ["Akwa", "Bonapriso", "Bonamoussadi", "Deido", "Bastos", "Mvog-Mbi", "Essos", "Mfoundi"];
+
+const ETATS = [
   {
-    title: "Recherchez",
-    body: "Indiquez le médicament ou la molécule. Les officines partenaires affichent leur disponibilité."
+    statut: "Demande envoyée",
+    ton: "info",
+    titre: "Vous réservez",
+    texte: "Choisissez le médicament et l'officine. Votre code de retrait est créé tout de suite."
   },
   {
-    title: "Réservez",
-    body: "Choisissez une officine, réservez vos produits et recevez un code de retrait personnel."
+    statut: "Prête au retrait",
+    ton: "pret",
+    titre: "L'officine prépare",
+    texte: "Elle confirme la réservation et vous prévient dès que tout est prêt."
   },
   {
-    title: "Retirez",
-    body: "Présentez votre code à l'officine. Sans file d'attente, sans appel téléphonique."
+    statut: "Retirée",
+    ton: "fini",
+    titre: "Vous retirez",
+    texte: "Présentez le code au comptoir. L'officine le valide et il ne sert plus."
+  }
+] as const;
+
+const GARANTIES = [
+  {
+    titre: "Pas de diagnostic",
+    texte: "ProxyMédoc ne pose aucun diagnostic et ne conserve pas de dossier médical."
+  },
+  {
+    titre: "Pas de partage inutile",
+    texte: "Seules les informations nécessaires à la réservation vont à l'officine choisie."
+  },
+  {
+    titre: "Pas d'officine anonyme",
+    texte: "Chaque officine est vérifiée avant de pouvoir recevoir des réservations."
   }
 ];
 
-const SPACES = [
-  {
-    title: "Patients",
-    body: "Trouvez, réservez et suivez vos retraits. Vos données de santé restent privées."
-  },
-  {
-    title: "Médecins",
-    body: "Transmettez une ordonnance à une officine partenaire et suivez sa prise en charge."
-  },
-  {
-    title: "Officines",
-    body: "Publiez vos disponibilités, traitez les réservations et confirmez les retraits."
-  }
-];
+function Fleche() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
 
 export default async function HomePage() {
   const session = await getSession();
+  const connecte = Boolean(session);
+
+  const espaces = [
+    {
+      titre: "Patient",
+      texte: "Trouvez, réservez et suivez vos retraits.",
+      action: connecte ? "Ouvrir mon espace" : "Créer mon compte",
+      href: connecte ? "/compte" : "/inscription"
+    },
+    {
+      titre: "Pharmacien",
+      texte: "Publiez la disponibilité de votre officine et traitez les réservations.",
+      action: "Inscrire mon officine",
+      href: connecte ? "/compte/dossier-professionnel?kind=PHARMACIEN" : "/inscription?profil=pharmacien"
+    },
+    {
+      titre: "Médecin",
+      texte: "Transmettez une ordonnance à une officine partenaire et suivez sa prise en charge.",
+      action: "Créer mon espace",
+      href: connecte ? "/compte/dossier-professionnel?kind=MEDECIN" : "/inscription?profil=medecin"
+    }
+  ];
+
   return (
-    <>
-      <section className="hero">
-        <div className="hero__copy">
-          <span className="eyebrow">Réseau d&apos;officines vérifiées · Douala &amp; Yaoundé</span>
-          <h1>La pharmacie, sans la file d&apos;attente.</h1>
-          <p className="lead">
-            Vérifiez la disponibilité d&apos;un médicament, réservez-le dans l&apos;officine la
-            plus proche et retirez-le avec un code personnel.
+    <div className="accueil">
+      <section className="accueil-hero" aria-labelledby="accueil-titre">
+        <div className="accueil-halo accueil-halo--ambre" aria-hidden="true" />
+        <div className="accueil-halo accueil-halo--vert" aria-hidden="true" />
+        <div className="accueil-hero__texte">
+          <h1 id="accueil-titre" className="accueil-monte">
+            La pharmacie, sans la file d&apos;attente.
+          </h1>
+          <p className="accueil-hero__lead accueil-monte accueil-monte--1">
+            Vérifiez qu&apos;une officine proche a votre médicament, réservez-le, puis retirez-le au
+            comptoir avec un code à 6 chiffres.
           </p>
-          <div className="hero__actions">
-            <Link
-              className="button button--primary"
-              href={session ? "/rechercher" : "/connexion?next=%2Frechercher"}
-            >
-              Rechercher un médicament
-            </Link>
-            <Link
-              className="button button--ghost"
-              href={session ? "/officines" : "/connexion?next=%2Fofficines"}
-            >
-              Rechercher une pharmacie
-            </Link>
+          <div className="accueil-monte accueil-monte--2">
+            <RechercheAccueil connecte={connecte} />
           </div>
-          <p className="small muted">
-            {session
-              ? "Gratuit pour les patients. Aucune donnée clinique n'est demandée."
-              : "Connexion ou inscription requise pour lancer une recherche."}
-          </p>
+          <Link className="accueil-lien accueil-monte accueil-monte--3" href="/officines">
+            Ou trouver une officine de garde →
+          </Link>
         </div>
-        <aside className="retrieval-ticket" aria-label="Exemple de code de retrait">
-          <div className="retrieval-ticket__head">
-            <span className="eyebrow">Votre retrait</span>
-            <span className="badge badge--success">Prête</span>
+
+        <div className="accueil-hero__ticket accueil-monte accueil-monte--2">
+          <div className="ticket">
+            <div className="ticket__haut">
+              <div className="ticket__entete">
+                <span className="ticket__titre">Ticket de retrait</span>
+                <span className="ticket__exemple">Exemple</span>
+              </div>
+              <p className="ticket__officine">Pharmacie du Mfoundi</p>
+              <p className="ticket__lieu">Yaoundé · 2 médicaments</p>
+              <div className="ticket__code" role="img" aria-label={`Code de retrait : ${CODE_EXEMPLE.join(" ")}`}>
+                {CODE_EXEMPLE.map((chiffre, i) => (
+                  <span className="ticket__chiffre" aria-hidden="true" key={i}>
+                    {chiffre}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="ticket__bas">
+              <dl className="ticket__infos">
+                <dt>À retirer avant</dt>
+                <dt>Statut</dt>
+                <dd>21 déc., 09:12</dd>
+                <dd>
+                  <span className="accueil-pulse" aria-hidden="true" />
+                  Prête au retrait
+                </dd>
+              </dl>
+            </div>
+            <span className="ticket__tampon" aria-hidden="true">
+              PRÊTE
+            </span>
           </div>
-          <div className="retrieval-ticket__pharmacy">
-            <strong>Pharmacie du Mfoundi</strong>
-            <span className="small muted">Yaoundé · Centre-ville</span>
-          </div>
-          <hr className="retrieval-ticket__divider" />
-          <div className="retrieval-ticket__code-block">
-            <span className="retrieval-ticket__label">Code de retrait</span>
-            <span className="retrieval-ticket__code">7 2 4 8</span>
-          </div>
-          <div className="retrieval-ticket__row">
-            <span className="small muted">Valable 24 heures</span>
-            <span className="badge badge--muted">2 articles</span>
-          </div>
-          <ul className="checklist retrieval-ticket__list">
-            <li>Présentez ce code à l&apos;officine</li>
-            <li>La réservation est confirmée par vos soins</li>
-            <li>Vous êtes notifié dès qu&apos;elle est prête</li>
-          </ul>
-          <p className="small muted">
-            Votre code reste confidentiel et n&apos;est jamais partagé avec un tiers.
-          </p>
-        </aside>
+        </div>
       </section>
 
-      <section className="section" id="fonctionnement">
-        <div className="section__head">
-          <span className="eyebrow">Comment ça marche</span>
-          <h2>Trois étapes, aucune file d&apos;attente.</h2>
-        </div>
-        <ol className="step-list">
-          {STEPS.map((step, index) => (
-            <li className="step" key={step.title}>
-              <span className="step__index" aria-hidden="true">
-                {index + 1}
+      <div className="accueil-defile" aria-label="Quartiers de Douala et Yaoundé">
+        <ul className="accueil-defile__piste">
+          {[...QUARTIERS, ...QUARTIERS].map((quartier, i) => (
+            <li key={i} aria-hidden={i >= QUARTIERS.length ? true : undefined}>
+              {quartier}
+              <span className="accueil-defile__puce" aria-hidden="true">
+                +
               </span>
-              <div>
-                <h3>{step.title}</h3>
-                <p className="small muted">{step.body}</p>
-              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <section className="accueil-section" id="etapes" aria-labelledby="etapes-titre">
+        <div className="accueil-pile accueil-section__tete accueil-apparait">
+          <h2 id="etapes-titre">Un ticket, trois états.</h2>
+          <p>
+            Le même code vous suit de la réservation au comptoir. Vous savez toujours où en est votre
+            demande.
+          </p>
+        </div>
+        <ol className="accueil-etats accueil-apparait">
+          {ETATS.map((etat, i) => (
+            <li className="accueil-etat" key={etat.statut}>
+              <span className="accueil-etat__numero">{i + 1}</span>
+              <span className={`accueil-etat__statut accueil-etat__statut--${etat.ton}`}>{etat.statut}</span>
+              <span className={`accueil-etat__code accueil-etat__code--${etat.ton}`} aria-hidden="true">
+                724831
+              </span>
+              <h3>{etat.titre}</h3>
+              <p>{etat.texte}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      <section className="section" id="espaces">
-        <div className="section__head">
-          <span className="eyebrow">Un espace pour chacun</span>
-          <h2>Patients, médecins et officines, au même endroit.</h2>
-        </div>
-        <div className="grid grid--three">
-          {SPACES.map(space => (
-            <article className="card card--flat" key={space.title}>
-              <h3>{space.title}</h3>
-              <p className="small muted">{space.body}</p>
-            </article>
-          ))}
-        </div>
-        <p className="small muted">
-          Vous êtes pharmacien ou médecin ?{" "}
-          <Link href="/inscription">Créez votre espace professionnel</Link> et attendez la
-          vérification de vos justificatifs.
-        </p>
-      </section>
-
-      <section className="section" id="confiance">
-        <div className="card">
-          <span className="eyebrow">Confiance</span>
-          <h2>Vos données restent les vôtres.</h2>
-          <div className="grid grid--two" style={{ marginTop: "16px" }}>
-            <p className="small muted">
-              Proxymedoc ne pose aucun diagnostic et ne stocke pas de dossier médical. Seuls les
-              échanges nécessaires à la réservation sont partagés avec l&apos;officine choisie.
-            </p>
-            <p className="small muted">
-              Chaque officine est vérifiée avant de rejoindre le réseau. Les réservations et les
-              retraits sont tracés pour vous protéger.
+      <section className="accueil-espaces" aria-labelledby="espaces-titre">
+        <div className="accueil-pile accueil-espaces__grille accueil-apparait">
+          <div className="accueil-espaces__intro">
+            <h2 id="espaces-titre">Un espace selon votre rôle.</h2>
+            <p>
+              Les comptes de pharmacien et de médecin sont activés après vérification de leurs
+              justificatifs.
             </p>
           </div>
+          <ul className="accueil-espaces__liste">
+            {espaces.map(espace => (
+              <li key={espace.titre}>
+                <Link className="accueil-espace" href={espace.href}>
+                  <span className="accueil-espace__titre">{espace.titre}</span>
+                  <span className="accueil-espace__fleche" aria-hidden="true">
+                    <Fleche />
+                  </span>
+                  <span className="accueil-espace__texte">
+                    {espace.texte} <span className="accueil-espace__action">{espace.action}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
-    </>
+
+      <section className="accueil-section" aria-labelledby="garanties-titre">
+        <div className="accueil-pile accueil-apparait">
+          <h2 id="garanties-titre">Ce que nous ne faisons pas.</h2>
+          <dl className="accueil-garanties">
+            {GARANTIES.map(garantie => (
+              <div className="accueil-garantie" key={garantie.titre}>
+                <dt>{garantie.titre}</dt>
+                <dd>{garantie.texte}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <section className="accueil-appel accueil-apparait" aria-label="Lancer une recherche">
+        <p>Votre médicament est peut-être à deux rues.</p>
+        <a className="button accueil-appel__bouton" href="#recherche-accueil">
+          Rechercher un médicament
+        </a>
+      </section>
+    </div>
   );
 }

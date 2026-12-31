@@ -10,9 +10,12 @@ import {
   setSessionCookie
 } from "@/lib/session";
 import { resolveSession } from "@/lib/sessionRefresh";
+import { versSuggestions, versSuggestionsOfficines } from "@/lib/proxymedoc/mapping";
+
+type Genre = "medicaments" | "officines";
 
 /** Logique commune aux suggestions de médicaments et de pharmacies. */
-export async function suggestResponse(request: NextRequest, backendPath: string) {
+export async function suggestResponse(request: NextRequest, genre: Genre) {
   // resolveSession renouvelle le jeton s'il arrive à échéance.
   const { session, renewed } = await resolveSession(readSessionCookie(request.cookies));
   if (!session) {
@@ -24,11 +27,18 @@ export async function suggestResponse(request: NextRequest, backendPath: string)
     return NextResponse.json([]);
   }
 
-  const params = new URLSearchParams({ q: query, limit: "8" });
-  const city = request.nextUrl.searchParams.get("city")?.trim();
-  if (city) params.set("city", city);
-
-  const result = await fetchPublicResult<unknown>(`${backendPath}?${params.toString()}`, session.token);
+  // Médicaments : GET /api/medicaments/search-advanced?q= ; officines : liste validée filtrée par nom.
+  const backendPath =
+    genre === "medicaments"
+      ? `/api/medicaments/search-advanced?${new URLSearchParams({ q: query })}`
+      : "/api/pharmacies/validated";
+  const brut = await fetchPublicResult<unknown>(backendPath, session.token);
+  const result = brut.ok
+    ? {
+        ok: true as const,
+        data: genre === "medicaments" ? versSuggestions(brut.data).slice(0, 8) : versSuggestionsOfficines(brut.data, query)
+      }
+    : brut;
   // En cas d'échec, on transmet le code HTTP au lieu d'une liste vide.
   const response = result.ok
     ? NextResponse.json(result.data)

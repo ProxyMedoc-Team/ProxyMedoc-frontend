@@ -8,54 +8,51 @@ type ActionsProps = {
   status: string;
 };
 
-type ErrorBody = { message?: string };
+type Statut = "VALIDE" | "REFUSEE" | "RETIREE";
 
 async function readError(response: Response, fallback: string): Promise<string> {
-  const data = (await response.json().catch(() => ({}))) as ErrorBody;
+  const data = (await response.json().catch(() => ({}))) as { message?: string };
   return data.message ?? fallback;
 }
 
+/**
+ * Actions de l'officine sur une réservation (PATCH /api/reservations/{id}/statut) :
+ * EN_ATTENTE → VALIDE ou REFUSEE (motif requis), VALIDE → RETIREE au comptoir.
+ */
 export function ReservationActions({ reservationId, status }: ActionsProps) {
   const router = useRouter();
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState<Statut | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [readyConfirmed, setReadyConfirmed] = useState(false);
   const [refusing, setRefusing] = useState(false);
+  const [confirmRetrait, setConfirmRetrait] = useState(false);
   const [reason, setReason] = useState("");
-  const [proposing, setProposing] = useState(false);
-  const [delayValue, setDelayValue] = useState("");
 
-  async function run(
-    action: "confirm" | "prepare" | "ready" | "cancel" | "refuse" | "propose-delay"
-  ) {
-    if (action === "propose-delay" && !delayValue) return;
-    setPending(action);
+  async function changer(statut: Statut) {
+    if (statut === "REFUSEE" && !reason.trim()) {
+      setError("Indiquez le motif du refus : le patient le verra.");
+      return;
+    }
+    setPending(statut);
     setError(null);
     try {
-      let body: string | undefined;
-      if (action === "refuse") {
-        body = JSON.stringify({ reason });
-      } else if (action === "propose-delay") {
-        body = JSON.stringify({ proposedReadyAt: new Date(delayValue).toISOString() });
-      }
       const response = await fetch(
-        `/api/app/api/pharmacy/reservations/${encodeURIComponent(reservationId)}/${action}`,
+        `/api/app/api/reservations/${encodeURIComponent(reservationId)}/statut`,
         {
-          method: "POST",
-          headers: { ...(body ? { "Content-Type": "application/json" } : {}), "X-Active-Space": "OFFICINE" },
-          body
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", "X-Active-Space": "OFFICINE" },
+          body: JSON.stringify(statut === "REFUSEE" ? { statut, motif: reason.trim() } : { statut })
         }
       );
       if (!response.ok) {
-        setError(await readError(response, "L'action n'a pas pu être enregistrée."));
+        setError(
+          response.status === 409
+            ? "La réservation a changé entre-temps. Rechargez la page avant de réessayer."
+            : await readError(response, "L'action n'a pas pu être enregistrée.")
+        );
         return;
       }
-      if (action === "ready") {
-        // Le code de retrait reste exclusivement dans l'espace privé du patient (D-SEC3).
-        await response.json().catch(() => null);
-        setReadyConfirmed(true);
-        return;
-      }
+      setRefusing(false);
+      setConfirmRetrait(false);
       router.refresh();
     } catch {
       setError("Le service est momentanément injoignable. Réessayez dans un instant.");
@@ -64,29 +61,7 @@ export function ReservationActions({ reservationId, status }: ActionsProps) {
     }
   }
 
-  if (readyConfirmed) {
-    return (
-      <div className="card stack stack--tight" role="status" aria-live="polite">
-        <strong>Commande marquée comme prête</strong>
-        <p className="small muted">
-          Le patient consulte son code de retrait dans son espace privé. Demandez-lui de le
-          présenter au comptoir lors de la remise.
-        </p>
-        <button className="button button--primary" type="button" onClick={() => router.refresh()}>
-          Retour à la réservation
-        </button>
-      </div>
-    );
-  }
-
-  const canConfirm = status === "EN_ATTENTE";
-  const canPropose = status === "EN_ATTENTE";
-  const canPrepare = status === "CONFIRMEE";
-  const canReady = status === "EN_PREPARATION";
-  const canRefuse = status === "EN_ATTENTE" || status === "CONFIRMEE";
-  const canCancel = status === "EN_ATTENTE" || status === "CONFIRMEE" || status === "EN_PREPARATION";
-
-  if (!canConfirm && !canPrepare && !canReady && !canRefuse && !canCancel) return null;
+  if (status !== "EN_ATTENTE" && status !== "VALIDE") return null;
 
   return (
     <div className="stack stack--tight">
@@ -95,10 +70,11 @@ export function ReservationActions({ reservationId, status }: ActionsProps) {
           {error}
         </p>
       ) : null}
-      {refusing ? (
-        <div className="card stack stack--tight">
+
+      {status === "EN_ATTENTE" && refusing ? (
+        <div className="stack stack--tight">
           <div className="field">
-            <label htmlFor="refusal-reason">Motif du refus (facultatif)</label>
+            <label htmlFor="refusal-reason">Motif du refus</label>
             <input
               id="refusal-reason"
               type="text"
@@ -106,16 +82,18 @@ export function ReservationActions({ reservationId, status }: ActionsProps) {
               value={reason}
               onChange={event => setReason(event.target.value)}
               placeholder="Ex. stock insuffisant"
+              required
+              autoFocus
             />
           </div>
           <div className="row">
             <button
               className="button button--primary"
               type="button"
-              onClick={() => run("refuse")}
+              onClick={() => changer("REFUSEE")}
               disabled={pending !== null}
             >
-              {pending === "refuse" ? "Envoi…" : "Confirmer le refus"}
+              {pending === "REFUSEE" ? "Envoi…" : "Confirmer le refus"}
             </button>
             <button
               className="button button--ghost"
@@ -127,163 +105,68 @@ export function ReservationActions({ reservationId, status }: ActionsProps) {
             </button>
           </div>
         </div>
-      ) : proposing ? (
-        <div className="card stack stack--tight">
-          <div className="field">
-            <label htmlFor="proposed-ready-at">Mise à disposition prévue</label>
-            <input
-              id="proposed-ready-at"
-              type="datetime-local"
-              value={delayValue}
-              onChange={event => setDelayValue(event.target.value)}
-              required
-            />
+      ) : null}
+
+      {status === "EN_ATTENTE" && !refusing ? (
+        <div className="row">
+          <button
+            className="button button--primary"
+            type="button"
+            onClick={() => changer("VALIDE")}
+            disabled={pending !== null}
+          >
+            {pending === "VALIDE" ? "Validation…" : "Valider la demande"}
+          </button>
+          <button
+            className="button button--ghost"
+            type="button"
+            onClick={() => setRefusing(true)}
+            disabled={pending !== null}
+          >
+            Refuser
+          </button>
+        </div>
+      ) : null}
+
+      {status === "VALIDE" ? (
+        confirmRetrait ? (
+          <div className="stack stack--tight" role="alertdialog" aria-label="Confirmer le retrait">
+            <p className="small">
+              Les boîtes réservées sortiront du stock. Confirmez seulement si le patient est au comptoir.
+            </p>
+            <div className="row">
+              <button
+                className="button button--primary"
+                type="button"
+                onClick={() => changer("RETIREE")}
+                disabled={pending !== null}
+                autoFocus
+              >
+                {pending === "RETIREE" ? "Enregistrement…" : "Oui, remis au patient"}
+              </button>
+              <button
+                className="button button--ghost"
+                type="button"
+                onClick={() => setConfirmRetrait(false)}
+                disabled={pending !== null}
+              >
+                Retour
+              </button>
+            </div>
           </div>
+        ) : (
           <div className="row">
             <button
               className="button button--primary"
               type="button"
-              onClick={() => run("propose-delay")}
-              disabled={pending !== null || !delayValue}
-            >
-              {pending === "propose-delay" ? "Envoi…" : "Proposer ce délai"}
-            </button>
-            <button
-              className="button button--ghost"
-              type="button"
-              onClick={() => setProposing(false)}
+              onClick={() => setConfirmRetrait(true)}
               disabled={pending !== null}
             >
-              Retour
+              Enregistrer le retrait
             </button>
           </div>
-        </div>
-      ) : (
-        <div className="row">
-          {canConfirm ? (
-            <button
-              className="button button--primary"
-              type="button"
-              onClick={() => run("confirm")}
-              disabled={pending !== null}
-            >
-              {pending === "confirm" ? "Confirmation…" : "Confirmer la demande"}
-            </button>
-          ) : null}
-          {canPrepare ? (
-            <button
-              className="button button--primary"
-              type="button"
-              onClick={() => run("prepare")}
-              disabled={pending !== null}
-            >
-              {pending === "prepare" ? "Démarrage…" : "Démarrer la préparation"}
-            </button>
-          ) : null}
-          {canReady ? (
-            <button
-              className="button button--primary"
-              type="button"
-              onClick={() => run("ready")}
-              disabled={pending !== null}
-            >
-              {pending === "ready" ? "Préparation…" : "Marquer prête"}
-            </button>
-          ) : null}
-          {canPropose ? (
-            <button
-              className="button button--ghost"
-              type="button"
-              onClick={() => setProposing(true)}
-              disabled={pending !== null}
-            >
-              Proposer un délai
-            </button>
-          ) : null}
-          {canRefuse ? (
-            <button
-              className="button button--ghost"
-              type="button"
-              onClick={() => setRefusing(true)}
-              disabled={pending !== null}
-            >
-              Refuser
-            </button>
-          ) : null}
-          {canCancel ? (
-            <button
-              className="button button--ghost"
-              type="button"
-              onClick={() => run("cancel")}
-              disabled={pending !== null}
-            >
-              {pending === "cancel" ? "Annulation…" : "Annuler"}
-            </button>
-          ) : null}
-        </div>
-      )}
-    </div>
-  );
-}
-
-export function WithdrawalForm({ reservationId }: { reservationId: string }) {
-  const router = useRouter();
-  const [code, setCode] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPending(true);
-    setError(null);
-    try {
-      const response = await fetch(
-        `/api/app/api/pharmacy/reservations/${encodeURIComponent(reservationId)}/withdraw`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Active-Space": "OFFICINE" },
-          body: JSON.stringify({ code })
-        }
-      );
-      if (!response.ok) {
-        setError(await readError(response, "Le retrait n'a pas pu être enregistré."));
-        return;
-      }
-      router.refresh();
-    } catch {
-      setError("Le service est momentanément injoignable. Réessayez dans un instant.");
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <form className="stack stack--tight" onSubmit={onSubmit}>
-      <h2>Valider le retrait</h2>
-      <p className="small muted">
-        Saisissez le code à 6 chiffres présenté par le patient.
-      </p>
-      <div className="field code-input">
-        <label htmlFor="withdrawal-code">Code de retrait</label>
-        <input
-          id="withdrawal-code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="[0-9]{6}"
-          maxLength={6}
-          value={code}
-          onChange={event => setCode(event.target.value.replace(/\D/g, ""))}
-          required
-        />
-      </div>
-      {error ? (
-        <p className="alert alert--error" role="alert">
-          {error}
-        </p>
+        )
       ) : null}
-      <button className="button button--primary" type="submit" disabled={pending || code.length !== 6}>
-        {pending ? "Validation…" : "Confirmer le retrait"}
-      </button>
-    </form>
+    </div>
   );
 }

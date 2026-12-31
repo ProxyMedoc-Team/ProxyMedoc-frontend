@@ -16,6 +16,11 @@ export type MedicineOffer = {
   priceFcfa: number;
   availability: string;
   quantity: number;
+  distanceKm?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  /** État d'ouverture calculé par le backend (OUVERTE, FERMEE, DE_GARDE, INCONNU). */
+  openState?: string | null;
 };
 
 export type MedicineSuggestion = {
@@ -57,6 +62,7 @@ export type PharmacySummary = {
   onDuty: boolean;
   latitude: number | null;
   longitude: number | null;
+  openState?: string | null;
 };
 
 export function formatFcfa(amount: number): string {
@@ -110,4 +116,17 @@ export function groupOffers(offers: MedicineOffer[]): MedicineGroup[] {
       };
     })
     .sort((left, right) => left.medicineName.localeCompare(right.medicineName, "fr"));
+}
+
+export function openStateLabel(state: string | null | undefined): string | null {
+  switch (state) {
+    case "OUVERTE":
+      return "Ouverte";
+    case "FERMEE":
+      return "Fermée";
+    case "DE_GARDE":
+      return "De garde";
+    default:
+      return null;
+  }
 }

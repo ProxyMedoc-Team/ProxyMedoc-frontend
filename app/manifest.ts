@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Proxymedoc",
-    short_name: "Proxymedoc",
+    name: "ProxyMédoc",
+    short_name: "ProxyMédoc",
     description:
       "Trouvez un médicament disponible dans une officine vérifiée, réservez-le et retirez-le avec un code.",
     start_url: "/",

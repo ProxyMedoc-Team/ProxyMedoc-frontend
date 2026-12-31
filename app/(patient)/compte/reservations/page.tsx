@@ -4,13 +4,12 @@ import {
   activeReservations,
   closedReservations,
   formatDateTime,
-  formatFcfa,
   reservationStatusLabel,
   reservationStatusTone,
   type Reservation
 } from "@/features/reservations/types";
 import { requireSession } from "@/lib/dal";
-import { authedBackendFetch } from "@/lib/backendSession";
+import { lireReservations } from "@/lib/proxymedoc/serveur";
 
 export const dynamic = "force-dynamic";
 
@@ -35,27 +34,25 @@ function newestFirst(a: Reservation, b: Reservation): number {
 
 export default async function ReservationsPage({ searchParams }: PageProps) {
   const session = await requireSession();
-  const result = await authedBackendFetch<Reservation[]>(session, "/api/patient/reservations");
+  const result = await lireReservations(session);
   const reservations = result.ok ? result.data : [];
   const tab = selectedTab((await searchParams).onglet);
 
+  // Les réservations à retirer d'abord, puis les plus récentes.
   const inProgress = activeReservations(reservations).sort((a, b) => {
-    const left = a.status === "DELAI_PROPOSE" ? 0 : 1;
-    const right = b.status === "DELAI_PROPOSE" ? 0 : 1;
+    const left = a.status === "VALIDE" ? 0 : 1;
+    const right = b.status === "VALIDE" ? 0 : 1;
     return left !== right ? left - right : newestFirst(a, b);
   });
   const finished = closedReservations(reservations).sort(newestFirst);
   const list = tab === "terminees" ? finished : inProgress;
 
   return (
-    <div className="stack">
-      <header className="row row--between">
-        <div className="stack stack--tight">
-          <span className="eyebrow">Réservations</span>
-          <h1>Mes réservations.</h1>
-        </div>
-        <Link className="button button--ghost" href="/rechercher">
-          Nouvelle recherche
+    <div className="espace espace--serre">
+      <header className="espace__tete">
+        <h1>Mes réservations.</h1>
+        <Link className="button button--contour" href="/rechercher">
+          Nouvelle réservation
         </Link>
       </header>
 
@@ -65,14 +62,14 @@ export default async function ReservationsPage({ searchParams }: PageProps) {
           href="/compte/reservations"
           aria-current={tab === "en-cours" ? "page" : undefined}
         >
-          En cours ({inProgress.length})
+          En cours <span className="tab__nombre">{inProgress.length}</span>
         </Link>
         <Link
           className={`tab${tab === "terminees" ? " tab--active" : ""}`}
           href="/compte/reservations?onglet=terminees"
           aria-current={tab === "terminees" ? "page" : undefined}
         >
-          Terminées
+          Terminées <span className="tab__nombre">{finished.length}</span>
         </Link>
       </nav>
 
@@ -83,53 +80,56 @@ export default async function ReservationsPage({ searchParams }: PageProps) {
       ) : null}
 
       {result.ok && list.length === 0 ? (
-        tab === "terminees" ? (
-          <div className="empty">Aucune réservation terminée pour le moment.</div>
-        ) : (
-          <div className="empty">
-            Aucune réservation en cours.{" "}
-            <span className="muted">Recherchez un médicament pour en réserver un.</span>{" "}
-            <Link href="/rechercher">Rechercher un médicament</Link>
-          </div>
-        )
+        <p className="empty">
+          {tab === "terminees" ? (
+            "Aucune réservation dans cette liste."
+          ) : (
+            <>
+              Aucune réservation en cours. <Link href="/rechercher">Rechercher un médicament</Link>
+            </>
+          )}
+        </p>
       ) : null}
 
       {list.length > 0 ? (
-        <ul className="result-list result-list--cards">
+        <ul className="tickets">
           {list.map(reservation => (
-            <li key={reservation.id} className="result-card">
-              <div className="result-card__head">
-                <div>
-                  <h2>{reservation.pharmacyName}</h2>
-                  <p className="small muted">
-                    {reservation.items.length} médicament
-                    {reservation.items.length > 1 ? "s" : ""} ·{" "}
-                    {formatFcfa(reservation.totalFcfa)}
-                  </p>
+            <li key={reservation.id} className="ticket ticket--liste">
+              <div className="ticket__haut">
+                <div className="ticket--liste__tete">
+                  <div>
+                    <h2>{reservation.pharmacyName}</h2>
+                    <span className="muted">Réservation n° {reservation.id}</span>
+                  </div>
+                  <span className={`badge ${reservationStatusTone(reservation.status)}`}>
+                    {reservationStatusLabel(reservation.status)}
+                  </span>
                 </div>
-                <span className={`badge ${reservationStatusTone(reservation.status)}`}>
-                  {reservationStatusLabel(reservation.status)}
-                </span>
+                <ul className="ticket--liste__lignes">
+                  {reservation.items.map(item => (
+                    <li key={item.medicineId}>
+                      <span>
+                        {item.medicineName} × {item.quantity}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {reservation.status === "VALIDE" ? (
+                  <p className="small">
+                    À retirer avant le <strong>{formatDateTime(reservation.expiresAt)}</strong>.
+                  </p>
+                ) : null}
               </div>
-              <p className="small muted">Créée le {formatDateTime(reservation.createdAt)}</p>
-              {reservation.status === "REFUSEE" && reservation.refusalReason ? (
-                <p className="small muted">Motif : {reservation.refusalReason}</p>
-              ) : null}
-              {reservation.status === "DELAI_PROPOSE" ? (
-                <Link
-                  className="button button--primary"
-                  href={`/compte/reservations/${reservation.id}`}
-                >
-                  Répondre
+              <div className="ticket__bas ticket--liste__bas">
+                <span className="small muted">
+                  {reservation.status === "REFUSEE" && reservation.refusalReason
+                    ? `Motif : ${reservation.refusalReason}`
+                    : `Créée le ${formatDateTime(reservation.createdAt)}`}
+                </span>
+                <Link className="accueil-lien" href={`/compte/reservations/${reservation.id}`}>
+                  Voir le détail →
                 </Link>
-              ) : (
-                <Link
-                  className="button button--ghost"
-                  href={`/compte/reservations/${reservation.id}`}
-                >
-                  Voir le détail
-                </Link>
-              )}
+              </div>
             </li>
           ))}
         </ul>

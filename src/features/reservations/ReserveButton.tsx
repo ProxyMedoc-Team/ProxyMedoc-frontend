@@ -32,16 +32,17 @@ export function ReserveButton({
     setPending(true);
     setError(null);
     try {
-      const response = await fetch("/api/app/api/patient/reservations", {
+      const response = await fetch("/api/app/api/reservations", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Active-Space": "MOI" },
         body: JSON.stringify({
-          pharmacyId,
-          items: [{ medicineId, quantity }]
+          medicamentId: Number(medicineId),
+          pharmacieId: Number(pharmacyId),
+          quantite: quantity
         })
       });
       const data = (await response.json().catch(() => ({}))) as {
-        id?: string;
+        id?: string | number;
         message?: string;
       };
       if (!response.ok) {
@@ -52,7 +53,7 @@ export function ReserveButton({
         setError("La réservation a été créée mais son identifiant est indisponible.");
         return;
       }
-      router.push(`/compte/reservations/${data.id}`);
+      router.push(`/compte/reservations/${encodeURIComponent(String(data.id))}`);
       router.refresh();
     } catch {
       setError("Le service est momentanément injoignable. Réessayez dans un instant.");
@@ -63,7 +64,7 @@ export function ReserveButton({
 
   if (!open) {
     return (
-      <button className="button button--primary" type="button" onClick={() => setOpen(true)}>
+      <button className="button button--contour" type="button" onClick={() => setOpen(true)}>
         Réserver
       </button>
     );
@@ -71,45 +72,44 @@ export function ReserveButton({
 
   return (
     <form className="reserve-form" onSubmit={onSubmit}>
-      <p className="small">
-        Réserver <strong>{medicineName}</strong> dans cette officine.
-      </p>
-      <div className="field">
-        <label htmlFor={`quantity-${medicineId}`}>Quantité</label>
-        <select
-          id={`quantity-${medicineId}`}
-          value={quantity}
-          onChange={event => setQuantity(Number(event.target.value))}
-        >
-          {Array.from({ length: maxQuantity }, (_, index) => index + 1).map(value => (
-            <option value={value} key={value}>
-              {value}
-            </option>
-          ))}
-        </select>
+      <div className="quantite">
+        <span className="quantite__libelle" id={`quantite-${medicineId}`}>
+          Quantité
+        </span>
+        <span className="quantite__choix" role="group" aria-labelledby={`quantite-${medicineId}`}>
+          <button
+            type="button"
+            aria-label="Retirer une boîte"
+            onClick={() => setQuantity(q => Math.max(1, q - 1))}
+            disabled={quantity <= 1 || pending}
+          >
+            −
+          </button>
+          <output aria-live="polite">{quantity}</output>
+          <button
+            type="button"
+            aria-label="Ajouter une boîte"
+            onClick={() => setQuantity(q => Math.min(maxQuantity, q + 1))}
+            disabled={quantity >= maxQuantity || pending}
+          >
+            +
+          </button>
+        </span>
       </div>
       <p className="small">
-        Vérifiez votre demande : {quantity} × {medicineName} chez {pharmacyName}, total estimé{" "}
-        <strong>{formatFcfa(quantity * unitPrice)}</strong>. La pharmacie doit encore l’accepter.
+        {quantity} × {medicineName} chez {pharmacyName}. L’officine doit encore valider la demande ; les boîtes vous sont réservées 7 jours.
       </p>
       {error ? (
         <p className="alert alert--error" role="alert" aria-live="polite">
           {error}
         </p>
       ) : null}
-      <div className="row">
-        <button className="button button--primary" type="submit" disabled={pending}>
-          {pending ? "Envoi…" : "Envoyer la demande"}
-        </button>
-        <button
-          className="button button--ghost"
-          type="button"
-          onClick={() => setOpen(false)}
-          disabled={pending}
-        >
-          Annuler
-        </button>
-      </div>
+      <button className="button button--primary" type="submit" disabled={pending}>
+        {pending ? "Envoi…" : `Confirmer · ${formatFcfa(quantity * unitPrice)}`}
+      </button>
+      <button className="button button--ghost" type="button" onClick={() => setOpen(false)} disabled={pending}>
+        Annuler
+      </button>
     </form>
   );
 }

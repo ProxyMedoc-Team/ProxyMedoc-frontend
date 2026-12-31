@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { versDossier } from "@/lib/proxymedoc/mapping";
 
 type Membership = { space?: string; role?: string; status?: string };
 
@@ -10,11 +11,14 @@ type SessionMe = {
   memberships?: unknown;
 };
 
+/** GET /api/patients/me : profil minimal, sans donnée médicale. */
 type PatientProfile = {
-  actorId: string;
-  birthDate: string | null;
-  sex: string | null;
-  civilStatusCode: string | null;
+  id: number | string;
+  nom: string | null;
+  prenom: string | null;
+  email: string | null;
+  telephone: string | null;
+  dateNaissance: string | null;
 };
 
 type ProfessionalDossier = {
@@ -58,9 +62,11 @@ export function ProfilePanel({ actorId }: { actorId: string | null }) {
   const [me, setMe] = useState<SessionMe | null>(null);
   const [profile, setProfile] = useState<PatientProfile | null>(null);
   const [dossier, setDossier] = useState<ProfessionalDossier | null>(null);
+  const [nom, setNom] = useState("");
+  const [prenom, setPrenom] = useState("");
+  const [telephone, setTelephone] = useState("");
   const [birthDate, setBirthDate] = useState("");
-  const [sex, setSex] = useState("");
-  const [civilStatusCode, setCivilStatusCode] = useState("");
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -68,20 +74,21 @@ export function ProfilePanel({ actorId }: { actorId: string | null }) {
       try {
         const [meRes, profileRes, dossierRes] = await Promise.all([
           fetch("/api/session/me", { cache: "no-store" }),
-          fetch("/api/app/api/patient/profile", { headers: { "X-Active-Space": "MOI" }, cache: "no-store" }),
-          fetch("/api/app/api/professionals/me", { headers: { "X-Active-Space": "MOI" }, cache: "no-store" })
+          fetch("/api/app/api/patients/me", { headers: { "X-Active-Space": "MOI" }, cache: "no-store" }),
+          fetch("/api/app/api/habilitations/me", { headers: { "X-Active-Space": "MOI" }, cache: "no-store" })
         ]);
         if (!meRes.ok) throw new Error("Profil indisponible");
         const meData = (await meRes.json()) as SessionMe;
         const pData = profileRes.ok ? ((await profileRes.json()) as PatientProfile) : null;
-        const dData = dossierRes.ok ? ((await dossierRes.json()) as ProfessionalDossier) : null;
+        const dData = dossierRes.ok ? (versDossier(await dossierRes.json()) as ProfessionalDossier | null) : null;
         if (cancelled) return;
         setMe(meData);
         setProfile(pData);
         setDossier(dData);
-        setBirthDate(pData?.birthDate ?? "");
-        setSex(pData?.sex ?? "");
-        setCivilStatusCode(pData?.civilStatusCode ?? "");
+        setNom(pData?.nom ?? "");
+        setPrenom(pData?.prenom ?? "");
+        setTelephone(pData?.telephone ?? "");
+        setBirthDate(pData?.dateNaissance?.slice(0, 10) ?? "");
       } catch {
         if (!cancelled) setError("Impossible de charger votre profil pour le moment.");
       } finally {
@@ -95,12 +102,14 @@ export function ProfilePanel({ actorId }: { actorId: string | null }) {
   async function saveIdentity(e: React.FormEvent) {
     e.preventDefault();
     setSaveError(null);
+    setSaved(false);
     setSaving(true);
     try {
-      const res = await fetch("/api/app/api/patient/profile", {
+      // PUT /api/patients/me : "" efface un champ, une valeur le remplace.
+      const res = await fetch("/api/app/api/patients/me", {
         method: "PUT",
         headers: { "Content-Type": "application/json", "X-Active-Space": "MOI" },
-        body: JSON.stringify({ birthDate, sex, civilStatusCode })
+        body: JSON.stringify({ nom, prenom, telephone, dateNaissance: birthDate })
       });
       const data = (await res.json().catch(() => ({}))) as { message?: string } & Partial<PatientProfile>;
       if (!res.ok) {
@@ -108,6 +117,7 @@ export function ProfilePanel({ actorId }: { actorId: string | null }) {
         return;
       }
       setProfile(data as PatientProfile);
+      setSaved(true);
     } catch {
       setSaveError("Service momentanément injoignable.");
     } finally {
@@ -151,11 +161,13 @@ export function ProfilePanel({ actorId }: { actorId: string | null }) {
   const composedName = [text(user, ["firstName", "givenName"]), text(user, ["lastName", "familyName"])]
     .filter(Boolean)
     .join(" ");
-  const fullName = text(user, ["displayName", "fullName", "name"]) ?? (composedName || "—");
-  const email = text(user, ["email", "mail"]) ?? text(contact, ["email"]) ?? "—";
+  const nomProfil = [profile?.prenom, profile?.nom].filter(Boolean).join(" ");
+  const fullName = text(user, ["displayName", "fullName", "name"]) ?? (composedName || nomProfil || "—");
+  const email = text(user, ["email", "mail"]) ?? text(contact, ["email"]) ?? profile?.email ?? "—";
   const phone =
     text(user, ["phone", "phoneNumber", "mobile"]) ??
     text(contact, ["phone", "phoneNumber", "mobile"]) ??
+    profile?.telephone ??
     "—";
   const isDoctorValidated = dossier?.kind === "MEDECIN" && dossier?.status === "VALIDE";
   const isPharmacistValidated = dossier?.kind === "PHARMACIEN" && dossier?.status === "VALIDE";
@@ -166,11 +178,11 @@ export function ProfilePanel({ actorId }: { actorId: string | null }) {
   const validatedFallbackPath = isDoctorValidated ? "/medecin" : "/officine";
   const validatedCtaLabel = isDoctorValidated
     ? "Accéder à mon espace médecin" : "Accéder à mon espace pharmacien";
-  const identityComplete = Boolean(profile?.birthDate && profile?.sex && profile?.civilStatusCode);
+  const identityComplete = Boolean(profile?.nom && profile?.telephone);
 
   return (
     <div className="stack">
-      <section className="card stack stack--tight">
+      <section className="encart encart--large">
         <h2>Identité du compte</h2>
         <dl className="detail-grid">
           <dt>Nom</dt><dd>{fullName}</dd>
@@ -180,36 +192,38 @@ export function ProfilePanel({ actorId }: { actorId: string | null }) {
         </dl>
       </section>
 
-      <section className="card stack stack--tight" aria-labelledby="identity-heading">
-        <h2 id="identity-heading">Identité personnelle (obligatoire pour le dossier professionnel)</h2>
-        <p className="small muted">Ces informations sont stockées localement dans Proxymedoc (à aligner avec Kernel/O34).</p>
+      <section className="encart encart--large" aria-labelledby="identity-heading">
+        <h2 id="identity-heading">Informations ProxyMédoc</h2>
+        <p className="small muted">
+          Votre profil minimal dans ProxyMédoc : aucune donnée médicale n&apos;y est enregistrée.
+        </p>
         <form className="form" onSubmit={saveIdentity}>
           <div className="field">
-            <label htmlFor="birthDate">Date de naissance *</label>
-            <input id="birthDate" type="date" required value={birthDate} onChange={e => setBirthDate(e.target.value)} />
+            <label htmlFor="nom">Nom</label>
+            <input id="nom" autoComplete="family-name" maxLength={100} value={nom} onChange={e => setNom(e.target.value)} />
           </div>
           <div className="field">
-            <label htmlFor="sex">Sexe *</label>
-            <select id="sex" required value={sex} onChange={e => setSex(e.target.value)}>
-              <option value="">Sélectionner</option>
-              <option value="FEMININ">Féminin</option>
-              <option value="MASCULIN">Masculin</option>
-              <option value="AUTRE">Autre</option>
-            </select>
+            <label htmlFor="prenom">Prénom</label>
+            <input id="prenom" autoComplete="given-name" maxLength={100} value={prenom} onChange={e => setPrenom(e.target.value)} />
           </div>
           <div className="field">
-            <label htmlFor="civilStatusCode">Code état civil (8 chiffres) *</label>
-            <input id="civilStatusCode" required inputMode="numeric" pattern="[0-9]{8}" maxLength={8} value={civilStatusCode} onChange={e => setCivilStatusCode(e.target.value.replace(/\D/g, "").slice(0,8))} />
+            <label htmlFor="telephone">Téléphone</label>
+            <input id="telephone" type="tel" autoComplete="tel" value={telephone} onChange={e => setTelephone(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="birthDate">Date de naissance</label>
+            <input id="birthDate" type="date" value={birthDate} onChange={e => setBirthDate(e.target.value)} />
           </div>
           {saveError ? <p className="alert alert--error" role="alert">{saveError}</p> : null}
+          {saved ? <p className="alert alert--info" role="status">Profil enregistré.</p> : null}
           <div className="row">
-            <button className="button" type="submit" disabled={saving}>{saving ? "Enregistrement..." : "Enregistrer mon identité"}</button>
-            {identityComplete ? <span className="badge badge--success">Identité complète</span> : <span className="badge badge--warning">Identité incomplète</span>}
+            <button className="button" type="submit" disabled={saving}>{saving ? "Enregistrement..." : "Enregistrer"}</button>
+            {identityComplete ? <span className="badge badge--success">Profil complet</span> : <span className="badge badge--warning">Nom et téléphone à compléter</span>}
           </div>
         </form>
       </section>
 
-      <section className="card stack stack--tight">
+      <section className="encart encart--large">
         <h2>Espace professionnel</h2>
         {isProfessionalValidated ? (
           <div className="stack stack--tight">
@@ -231,9 +245,7 @@ export function ProfilePanel({ actorId }: { actorId: string | null }) {
           <p className="small muted">Votre dossier professionnel est en attente de validation. Vous serez notifié après décision.</p>
         ) : (
           <p className="small muted">
-            {identityComplete
-              ? "Vous pouvez déposer un dossier pharmacien + officine ou un dossier médecin."
-              : "Complétez d'abord votre identité avant de déposer un dossier professionnel."}
+            Vous pouvez demander l&apos;ouverture d&apos;une officine, ou une habilitation de médecin.
           </p>
         )}
         {!isProfessionalValidated ? (
@@ -244,7 +256,7 @@ export function ProfilePanel({ actorId }: { actorId: string | null }) {
         ) : null}
       </section>
 
-      <section className="card stack stack--tight">
+      <section className="encart encart--large">
         <h2>Rôles / appartenances</h2>
         {memberships.length === 0 ? (
           <p className="small muted">Aucune appartenance active renvoyée par la session.</p>
