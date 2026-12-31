@@ -9,6 +9,7 @@ import {
   type SpaceEntry,
   type SpacesResponse
 } from "@/features/spaces/types";
+import { versEspaces } from "@/lib/proxymedoc/mapping";
 
 type Props = {
   /** Espace actif issu de la session signée : toujours visible dans l'en-tête (D-NAV2). */
@@ -32,13 +33,14 @@ export function SpaceSelector({ activeSpace, spaces }: Props) {
     let cancelled = false;
     async function load() {
       try {
-        const response = await fetch("/api/app/api/spaces", {
+        const response = await fetch("/api/app/api/auth/contextes", {
           headers: { "X-Active-Space": activeSpace },
           cache: "no-store"
         });
         if (!response.ok || cancelled) return;
-        const data = (await response.json().catch(() => null)) as SpacesResponse | null;
-        if (!data || cancelled) return;
+        const brut = (await response.json().catch(() => null)) as unknown;
+        if (!brut || cancelled) return;
+        const data: SpacesResponse = versEspaces(brut, activeSpace);
         const active = normalizeClientSpace(data.activeSpace);
         if (active) setCurrent(active);
         if (Array.isArray(data.spaces)) {

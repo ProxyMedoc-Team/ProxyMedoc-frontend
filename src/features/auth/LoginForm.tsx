@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
 type LoginFormProps = {
   next: string;
   erreur?: string;
@@ -11,6 +15,16 @@ const MESSAGES: Record<string, string> = {
 
 /** La connexion se fait sur YowAuth (SSO). */
 export function LoginForm({ next, erreur }: LoginFormProps) {
+  const [ouverture, setOuverture] = useState(false);
+
+  // Retour arrière depuis YowAuth : la page revient du cache, on réaffiche le bouton normal.
+  useEffect(() => {
+    function surRetour(event: PageTransitionEvent) {
+      if (event.persisted) setOuverture(false);
+    }
+    window.addEventListener("pageshow", surRetour);
+    return () => window.removeEventListener("pageshow", surRetour);
+  }, []);
   const href = `/api/auth/sso/start?next=${encodeURIComponent(next)}`;
   const message = erreur ? (MESSAGES[erreur] ?? "Connexion impossible.") : null;
 
@@ -21,8 +35,14 @@ export function LoginForm({ next, erreur }: LoginFormProps) {
           {message}
         </p>
       ) : null}
-      <a className="button button--primary button--block" href={href}>
-        Se connecter avec Yowyob
+      <a
+        className="button button--primary button--block auth-bouton"
+        href={href}
+        aria-busy={ouverture}
+        onClick={() => setOuverture(true)}
+      >
+        {ouverture ? <span className="accueil-charge" aria-hidden="true" /> : null}
+        {ouverture ? "Ouverture de YowAuth…" : "Continuer avec YowAuth"}
       </a>
     </div>
   );

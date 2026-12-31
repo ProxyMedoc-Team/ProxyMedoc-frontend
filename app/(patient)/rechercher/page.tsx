@@ -6,7 +6,7 @@ export const metadata: Metadata = {
 };
 
 type PageProps = {
-  searchParams: Promise<{ city?: string | string[] }>;
+  searchParams: Promise<{ city?: string | string[]; q?: string | string[] }>;
 };
 
 function single(value: string | string[] | undefined): string {
@@ -16,22 +16,25 @@ function single(value: string | string[] | undefined): string {
 export default async function RechercherPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const city = single(params.city);
+  const query = single(params.q).slice(0, 100);
 
   return (
-    <div className="stack">
-      <header className="stack stack--tight">
-        <span className="eyebrow">Recherche</span>
-        <h1>Trouvez un médicament disponible.</h1>
-        <p className="lead">
-          Tapez au moins trois caractères, puis sélectionnez un produit dans la liste pour voir les
-          officines qui le proposent.
-        </p>
+    <div className="espace espace--serre">
+      <header className="espace__tete">
+        <div>
+          <h1 className="titre-court">Trouvez un médicament disponible.</h1>
+          <p className="espace__lead">
+            Tapez le nom commercial ou la molécule (trois caractères au moins), puis comparez les
+            officines qui l&apos;ont en stock.
+          </p>
+        </div>
       </header>
 
       <SuggestInput
         kind="medicine"
         placeholder="Paracétamol, amoxicilline…"
         defaultCity={city}
+        defaultQuery={query}
       />
     </div>
   );

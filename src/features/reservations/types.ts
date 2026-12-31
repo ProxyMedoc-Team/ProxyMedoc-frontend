@@ -2,36 +2,34 @@ export type ReservationItem = {
   medicineId: string;
   medicineName: string;
   quantity: number;
-  unitPriceFcfa: number;
+  /** Inconnu tant que le prix de l'offre n'a pas été lu. */
+  unitPriceFcfa: number | null;
 };
 
+/**
+ * Cycle de vie du backend : EN_ATTENTE → VALIDE (ou REFUSEE) → EN_PREPARATION → PRETE → RETIREE ;
+ * le patient peut annuler (ANNULEE) ; une réservation non retirée à temps devient EXPIREE.
+ */
 export type Reservation = {
   id: string;
   patientActorId: string;
+  patientName?: string | null;
   pharmacyId: string;
   pharmacyName: string;
   status: string;
-  totalFcfa: number;
+  totalFcfa: number | null;
   createdAt: string | null;
   expiresAt: string | null;
   items: ReservationItem[];
   refusalReason?: string | null;
-  proposedReadyAt?: string | null;
-};
-
-export type PatientReservationDetail = {
-  reservation: Reservation;
-  withdrawalCode: string | null;
 };
 
 export function reservationStatusLabel(status: string): string {
   switch (status) {
     case "EN_ATTENTE":
       return "En attente de l'officine";
-    case "DELAI_PROPOSE":
-      return "Votre réponse est attendue";
-    case "CONFIRMEE":
-      return "Acceptée";
+    case "VALIDE":
+      return "Validée · à retirer";
     case "EN_PREPARATION":
       return "En préparation";
     case "PRETE":
@@ -51,11 +49,9 @@ export function reservationStatusLabel(status: string): string {
 
 export function reservationStatusTone(status: string): string {
   switch (status) {
+    case "VALIDE":
     case "PRETE":
       return "badge--success";
-    case "CONFIRMEE":
-    case "EN_PREPARATION":
-      return "badge--info";
     case "RETIREE":
       return "badge--muted";
     case "REFUSEE":
@@ -67,16 +63,19 @@ export function reservationStatusTone(status: string): string {
   }
 }
 
-export function lineTotal(item: ReservationItem): number {
-  return item.unitPriceFcfa * item.quantity;
+export function lineTotal(item: ReservationItem): number | null {
+  return item.unitPriceFcfa === null ? null : item.unitPriceFcfa * item.quantity;
 }
 
-export function formatFcfa(amount: number): string {
+export function formatFcfa(amount: number | null): string {
+  if (amount === null) return "Prix à l'officine";
   return `${new Intl.NumberFormat("fr-FR").format(amount)} FCFA`;
 }
 
 export function formatDateTime(value: string | null): string {
   if (!value) return "—";
+  // Les dates du backend sont souvent des jours sans heure (AAAA-MM-JJ).
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value);
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
   return new Intl.DateTimeFormat("fr-FR", {
@@ -86,11 +85,18 @@ export function formatDateTime(value: string | null): string {
   }).format(date);
 }
 
+export function formatDate(value: string | null): string {
+  if (!value) return "—";
+  const [annee, mois, jour] = value.slice(0, 10).split("-").map(Number);
+  if (!annee || !mois || !jour) return "—";
+  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "UTC" }).format(
+    new Date(Date.UTC(annee, mois - 1, jour))
+  );
+}
+
 export function activeReservations(reservations: Reservation[]): Reservation[] {
   return reservations.filter(reservation =>
-    ["EN_ATTENTE", "DELAI_PROPOSE", "CONFIRMEE", "EN_PREPARATION", "PRETE"].includes(
-      reservation.status
-    )
+    ["EN_ATTENTE", "VALIDE", "EN_PREPARATION", "PRETE"].includes(reservation.status)
   );
 }
 

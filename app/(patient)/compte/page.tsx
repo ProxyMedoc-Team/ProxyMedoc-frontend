@@ -9,7 +9,7 @@ import {
   type Reservation
 } from "@/features/reservations/types";
 import { requireSession } from "@/lib/dal";
-import { authedBackendFetch } from "@/lib/backendSession";
+import { avecPrixPublic, lireReservations } from "@/lib/proxymedoc/serveur";
 
 export const dynamic = "force-dynamic";
 
@@ -17,20 +17,42 @@ export const metadata: Metadata = {
   title: "Mon espace"
 };
 
+function pluriel(n: number, mot: string): string {
+  return `${n} ${mot}${n > 1 ? "s" : ""}`;
+}
+
+function resume(reservation: Reservation): string {
+  return reservation.items.map(item => `${item.medicineName} × ${item.quantity}`).join(", ");
+}
+
 export default async function ComptePage() {
   const session = await requireSession();
-  const result = await authedBackendFetch<Reservation[]>(session, "/api/patient/reservations");
+  const result = await lireReservations(session);
   const reservations = result.ok ? result.data : [];
-  const active = activeReservations(reservations);
-  const ready = reservations.filter(reservation => reservation.status === "PRETE");
-  const next = active[0];
+  const actives = activeReservations(reservations);
+  const pretes = actives.filter(reservation => reservation.status === "VALIDE" || reservation.status === "PRETE");
+  const retirees = reservations.filter(reservation => reservation.status === "RETIREE");
+  const premiere = pretes[0] ?? actives[0];
+  const autres = actives.filter(reservation => reservation.id !== premiere?.id).slice(0, 3);
+  // Le prix n'est pas dans la réservation : il est lu dans le catalogue de l'officine.
+  const vedette = premiere ? await avecPrixPublic(session, premiere) : undefined;
 
   return (
-    <div className="stack">
-      <header className="stack stack--tight">
-        <span className="eyebrow">Espace patient</span>
-        <h1>Votre tableau de bord.</h1>
-        <p className="lead">Suivez vos réservations et préparez votre passage en officine.</p>
+    <div className="espace">
+      <header className="espace__tete">
+        <h1>Bonjour.</h1>
+        <p className="espace__resume">
+          {pretes.length > 0 ? (
+            <strong>
+              {pluriel(pretes.length, "réservation")} {pretes.length > 1 ? "sont prêtes au retrait" : "est prête au retrait"}.
+            </strong>
+          ) : (
+            <strong>Aucune réservation prête pour le moment.</strong>
+          )}{" "}
+          <Link href="/compte/reservations">
+            {actives.length} en cours · {pluriel(retirees.length, "retirée")}
+          </Link>
+        </p>
       </header>
 
       {!result.ok ? (
@@ -39,81 +61,93 @@ export default async function ComptePage() {
         </p>
       ) : null}
 
-      <section className="stat-grid" aria-label="Résumé des réservations">
-        <Link className="stat" href="/compte/reservations">
-          <span className="stat__value">{active.length}</span>
-          <span className="stat__label">En cours</span>
-        </Link>
-        <Link className="stat" href="/compte/reservations">
-          <span className="stat__value">{ready.length}</span>
-          <span className="stat__label">Prêtes</span>
-        </Link>
-        <Link className="stat" href="/compte/reservations">
-          <span className="stat__value">{reservations.length}</span>
-          <span className="stat__label">Total</span>
-        </Link>
-      </section>
-
-      <div className="dashboard-grid">
-        <div className="dashboard-grid__main">
-          <section className="stack">
-            <div className="row row--between">
-              <h2>Réservation en cours</h2>
-              <Link className="small" href="/compte/reservations">
-                Tout voir
-              </Link>
-            </div>
-            {next ? (
-              <Link
-                className="card card--link stack stack--tight"
-                href={`/compte/reservations/${next.id}`}
-              >
-                <div className="row row--between">
-                  <h3>{next.pharmacyName}</h3>
-                  <span className={`badge ${reservationStatusTone(next.status)}`}>
-                    {reservationStatusLabel(next.status)}
+      <div className="espace__grille">
+        <section className="espace__principal" aria-labelledby="titre-vedette">
+          {vedette ? (
+            <Link className="ticket ticket--carte" href={`/compte/reservations/${vedette.id}`}>
+              <div className="ticket__haut">
+                <div className="ticket__entete">
+                  <span className={`badge ${reservationStatusTone(vedette.status)}`}>
+                    {reservationStatusLabel(vedette.status)}
                   </span>
+                  <span className="ticket__titre">Ticket de retrait</span>
                 </div>
-                <p className="small muted">
-                  {next.items.length} médicament{next.items.length > 1 ? "s" : ""} ·{" "}
-                  {formatFcfa(next.totalFcfa)}
+                <h2 id="titre-vedette" className="ticket__officine">
+                  {vedette.pharmacyName}
+                </h2>
+                <p className="ticket__lieu">
+                  {resume(vedette)} · {formatFcfa(vedette.totalFcfa)}
                 </p>
-                <p className="small muted">Créée le {formatDateTime(next.createdAt)}</p>
-              </Link>
-            ) : (
-              <div className="empty">
-                Aucune réservation en cours.{" "}
-                <Link href="/rechercher">Rechercher un médicament</Link>
+                {vedette.status === "VALIDE" ? (
+                  <p className="ticket__numero">
+                    <span>N° de réservation</span>
+                    <strong>{vedette.id}</strong>
+                  </p>
+                ) : (
+                  <p className="ticket__attente">
+                    L&apos;officine vérifie la disponibilité. Vous serez prévenu dès qu&apos;elle aura validé.
+                  </p>
+                )}
               </div>
-            )}
-          </section>
-        </div>
-
-        <aside className="dashboard-grid__aside">
-          <section className="card stack stack--tight">
-            <h2>Besoin d&apos;un médicament ?</h2>
-            <p className="small muted">
-              Comparez les prix et la disponibilité des officines vérifiées de Douala et Yaoundé.
-            </p>
-            <div className="row">
-              <Link className="button button--primary" href="/rechercher">
-                Lancer une recherche
-              </Link>
-              <Link className="button button--ghost" href="/officines">
-                Parcourir les officines
-              </Link>
-            </div>
-          </section>
-
-          <section className="card card--flat stack stack--tight">
-            <h3>Vous gérez une officine ?</h3>
-            <p className="small muted">
-              Confirmez les demandes, préparez les commandes et validez les retraits.
-            </p>
-            <Link className="button button--ghost" href="/officine">
-              Ouvrir l&apos;espace officine
+              <div className="ticket__bas ticket__bas--ligne">
+                <span>
+                  <span className="muted">
+                    {vedette.status === "VALIDE" ? "À retirer avant le " : "Créée le "}
+                  </span>
+                  <strong>
+                    {formatDateTime(vedette.status === "VALIDE" ? vedette.expiresAt : vedette.createdAt)}
+                  </strong>
+                </span>
+                <span className="ticket__action">Voir le détail →</span>
+              </div>
             </Link>
-          </section>
+          ) : (
+            <div className="empty">
+              <h2 id="titre-vedette" className="visually-hidden">
+                Réservation en cours
+              </h2>
+              Aucune réservation en cours. <Link href="/rechercher">Rechercher un médicament</Link>
+            </div>
+          )}
+
+          {autres.length > 0 ? (
+            <div className="lignes">
+              <div className="lignes__tete">
+                <h2>Autres réservations</h2>
+                <Link href="/compte/reservations">Tout voir →</Link>
+              </div>
+              {autres.map(reservation => (
+                <Link className="ligne" href={`/compte/reservations/${reservation.id}`} key={reservation.id}>
+                  <span className="ligne__texte">
+                    <strong>{reservation.pharmacyName}</strong>
+                    <span>{resume(reservation)}</span>
+                  </span>
+                  <span className={`badge ${reservationStatusTone(reservation.status)}`}>
+                    {reservationStatusLabel(reservation.status)}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ) : null}
+        </section>
+
+        <aside className="espace__cote">
+          <form className="encart encart--recherche" action="/rechercher" method="get" role="search">
+            <h2>Besoin d&apos;un autre médicament ?</h2>
+            <div className="field">
+              <label htmlFor="recherche-espace">Nom ou molécule</label>
+              <input id="recherche-espace" type="search" name="q" maxLength={100} placeholder="Ex. paracétamol" />
+            </div>
+            <button className="button button--contour button--block" type="submit">
+              Rechercher
+            </button>
+            <Link className="accueil-lien" href="/officines">
+              Parcourir les officines →
+            </Link>
+          </form>
+          <p className="espace__note">
+            Vous gérez une officine ? <Link href="/officine">Ouvrir l&apos;espace officine</Link>
+          </p>
         </aside>
       </div>
     </div>

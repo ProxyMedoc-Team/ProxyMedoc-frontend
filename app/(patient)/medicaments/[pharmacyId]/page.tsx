@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReserveButton } from "@/features/reservations/ReserveButton";
-import { formatFcfa, type MedicineOffer, type PharmacySummary } from "@/features/search/types";
 import { requireSession } from "@/lib/dal";
-import { fetchPublic } from "@/lib/publicBackend";
+import { lireOffresOfficine, lireOfficine } from "@/lib/proxymedoc/serveur";
 
 type PageProps = {
   params: Promise<{ pharmacyId: string }>;
@@ -14,18 +13,22 @@ export default async function MedicinePage({ params, searchParams }: PageProps) 
   const session = await requireSession();
   const { pharmacyId } = await params;
   const groupingKey = (await searchParams).groupingKey ?? "";
-  const query = new URLSearchParams({ groupingKey });
-
-  const [offers, pharmacy] = await Promise.all([
-    fetchPublic<MedicineOffer[]>(`/api/public/search/offers?${query}`, session.token),
-    fetchPublic<PharmacySummary>(`/api/public/pharmacies/${encodeURIComponent(pharmacyId)}`, session.token)
-  ]);
-  if (!offers || !pharmacy) {
+  // Fiche de l'officine puis son catalogue public (GET /api/pharmacies/{id}/offres).
+  const pharmacyResult = await lireOfficine(session, pharmacyId);
+  if (!pharmacyResult.ok && pharmacyResult.status === 404) notFound();
+  if (!pharmacyResult.ok) {
     return <p className="alert alert--error">Page momentanément indisponible. Réessayez.</p>;
   }
-  const offer = offers.find(item => item.pharmacyId === pharmacyId);
+  const pharmacy = pharmacyResult.data;
+  const offersResult = await lireOffresOfficine(session, pharmacy);
+  if (!offersResult.ok) {
+    return <p className="alert alert--error">Page momentanément indisponible. Réessayez.</p>;
+  }
+  const offer = offersResult.data.find(item => item.groupingKey === groupingKey);
   if (!offer) notFound();
+  const query = new URLSearchParams({ q: offer.medicineName, groupingKey });
 
+  // Le backend accepte jusqu'à 100 boîtes ; on borne à 5 par réservation côté écran.
   const max = Math.min(5, offer.quantity);
   const mapUrl =
     pharmacy.latitude !== null && pharmacy.longitude !== null
@@ -33,38 +36,57 @@ export default async function MedicinePage({ params, searchParams }: PageProps) 
       : null;
 
   return (
-    <div className="stack">
-      <Link className="small" href={`/medicaments?${query}`}>← Autres pharmacies</Link>
-      <div className="card stack">
-        <h1>{offer.medicineName}</h1>
-        <p className="small muted">{offer.dosage} · {offer.form} · {offer.dci}</p>
-        <p className="price">{formatFcfa(offer.priceFcfa)}</p>
-        <p className="small">Stock indicatif : {offer.quantity}. Quantité maximale : {max}.</p>
-        {offer.prescriptionRequired ? (
-          <p className="alert">Ordonnance requise pour ce médicament.</p>
-        ) : null}
-        {max > 0 ? (
-          <ReserveButton
-            pharmacyId={pharmacyId}
-            medicineId={offer.medicineId}
-            medicineName={offer.medicineName}
-            pharmacyName={pharmacy.name}
-            unitPrice={offer.priceFcfa}
-            maxQuantity={max}
-          />
-        ) : null}
-        {mapUrl ? (
-          <a className="button button--ghost" href={mapUrl} target="_blank" rel="noreferrer">
-            Afficher sur la carte
-          </a>
-        ) : (
-          <p className="small muted">Position de l’officine non renseignée.</p>
-        )}
-      </div>
-      <div className="card stack">
-        <h2>{pharmacy.name}</h2>
-        <p className="small">{pharmacy.addressLine ?? pharmacy.district} · {pharmacy.city}</p>
-        <Link href={`/officines/${pharmacyId}`}>Voir la fiche de l’officine</Link>
+    <div className="espace espace--serre">
+      <Link className="espace__retour" href={`/medicaments?${query}`}>
+        ← Autres officines
+      </Link>
+      <div className="espace__grille">
+        <section className="encart encart--large">
+          <div className="detail__ligne-haute">
+            <span className="badge badge--soft">{max > 0 ? "Disponible" : "Indisponible"}</span>
+            {offer.prescriptionRequired ? <span className="badge badge--warning">Ordonnance requise</span> : null}
+          </div>
+          <div>
+            <h1 className="titre-court">{offer.medicineName}</h1>
+            <p className="muted">
+              {[offer.dosage, offer.form, offer.dci].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+          <span className="offre__prix">
+            {new Intl.NumberFormat("fr-FR").format(offer.priceFcfa)} <span>FCFA</span>
+          </span>
+          {max > 0 ? (
+            <ReserveButton
+              pharmacyId={pharmacyId}
+              medicineId={offer.medicineId}
+              medicineName={offer.medicineName}
+              pharmacyName={pharmacy.name}
+              unitPrice={offer.priceFcfa}
+              maxQuantity={max}
+            />
+          ) : (
+            <p className="small muted">Ce médicament n&apos;est plus disponible dans cette officine.</p>
+          )}
+          <p className="small muted">Au plus {max} boîte{max > 1 ? "s" : ""} par réservation.</p>
+        </section>
+        <aside className="espace__cote">
+          <div className="encart">
+            <h2>{pharmacy.name}</h2>
+            <p className="small muted">
+              {[pharmacy.addressLine ?? pharmacy.district, pharmacy.city].filter(Boolean).join(" · ")}
+            </p>
+            {mapUrl ? (
+              <a className="button button--ink" href={mapUrl} target="_blank" rel="noreferrer">
+                Itinéraire
+              </a>
+            ) : (
+              <p className="small muted">Position de l’officine non renseignée.</p>
+            )}
+            <Link className="accueil-lien" href={`/officines/${pharmacyId}`}>
+              Voir la fiche de l’officine →
+            </Link>
+          </div>
+        </aside>
       </div>
     </div>
   );

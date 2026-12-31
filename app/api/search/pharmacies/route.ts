@@ -4,5 +4,5 @@ import { suggestResponse } from "@/lib/suggestRoute";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  return suggestResponse(request, "/api/public/pharmacies/suggest");
+  return suggestResponse(request, "officines");
 }

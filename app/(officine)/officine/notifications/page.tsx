@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { EnableAlerts } from "@/features/notifications/EnableAlerts";
 import { NotificationsScreen } from "@/features/notifications/NotificationsScreen";
-import type { AppNotification } from "@/features/notifications/types";
-import { authedBackendFetch } from "@/lib/backendSession";
+import { lireNotifications } from "@/lib/proxymedoc/serveur";
 import { requireSession } from "@/lib/dal";
 
 export const dynamic = "force-dynamic";
@@ -14,23 +12,22 @@ export const metadata: Metadata = {
 
 export default async function OfficineNotificationsPage() {
   const session = await requireSession();
-  const result = await authedBackendFetch<AppNotification[]>(
-    session,
-    "/api/notifications?limit=50",
-    "OFFICINE"
-  );
+  const result = await lireNotifications(session, "OFFICINE");
 
   return (
-    <div className="stack">
-      <Link className="small" href="/officine">
+    <div className="espace espace--serre notifications-page">
+      <Link className="espace__retour" href="/officine">
         ← File d&apos;attente
       </Link>
       {result.ok ? (
         <>
           <NotificationsScreen space="OFFICINE" initialNotifications={result.data} />
-          <section className="card stack stack--tight">
+          <section className="encart alertes-appareil">
             <h2>Alertes sur cet appareil</h2>
-            <EnableAlerts space="OFFICINE" />
+            <p className="small muted">
+              Les alertes poussées sur le téléphone ne sont pas encore proposées : vos notifications
+              arrivent ici et sur la cloche de l&apos;en-tête.
+            </p>
           </section>
         </>
       ) : result.status === 403 ? (

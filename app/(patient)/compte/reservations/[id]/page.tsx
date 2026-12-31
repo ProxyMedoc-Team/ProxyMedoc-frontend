@@ -7,13 +7,11 @@ import {
   lineTotal,
   reservationStatusLabel,
   reservationStatusTone,
-  type PatientReservationDetail
 } from "@/features/reservations/types";
 import { ReservationTimeline } from "@/features/reservations/ReservationTimeline";
 import { CancelReservationButton } from "@/features/reservations/CancelReservationButton";
-import { DelayResponseButtons } from "@/features/reservations/DelayResponseButtons";
 import { requireSession } from "@/lib/dal";
-import { authedBackendFetch } from "@/lib/backendSession";
+import { avecPrixPublic, lireReservation } from "@/lib/proxymedoc/serveur";
 
 export const dynamic = "force-dynamic";
 
@@ -28,17 +26,14 @@ type PageProps = {
 export default async function ReservationDetailPage({ params }: PageProps) {
   const { id } = await params;
   const session = await requireSession();
-  const result = await authedBackendFetch<PatientReservationDetail>(
-    session,
-    `/api/patient/reservations/${encodeURIComponent(id)}`
-  );
+  const result = await lireReservation(session, id);
 
   if (!result.ok && result.status === 404) notFound();
 
   if (!result.ok) {
     return (
-      <div className="stack">
-        <Link className="small" href="/compte/reservations">
+      <div className="espace espace--serre">
+        <Link className="espace__retour" href="/compte/reservations">
           ← Mes réservations
         </Link>
         <p className="alert alert--error" role="alert">
@@ -48,49 +43,50 @@ export default async function ReservationDetailPage({ params }: PageProps) {
     );
   }
 
-  const { reservation, withdrawalCode } = result.data;
-  const canWithdraw = reservation.status === "PRETE";
-  const canCancel = ["EN_ATTENTE", "DELAI_PROPOSE", "CONFIRMEE", "EN_PREPARATION", "PRETE"].includes(
-    reservation.status
-  );
+  const reservation = await avecPrixPublic(session, result.data);
+  // Le patient peut annuler tant que la réservation n'est pas retirée (EN_ATTENTE ou VALIDE).
+  const canCancel = ["EN_ATTENTE", "VALIDE"].includes(reservation.status);
   const failed = ["ANNULEE", "EXPIREE", "REFUSEE"].includes(reservation.status);
 
   return (
-    <div className="stack">
-      <Link className="small" href="/compte/reservations">
+    <div className="espace espace--serre">
+      <Link className="espace__retour" href="/compte/reservations">
         ← Mes réservations
       </Link>
 
-      <header className="card stack">
-        <div className="row row--between">
-          <div>
-            <span className="eyebrow">Réservation</span>
+      <div className="detail">
+        <section className="detail__principal">
+          <div className="encart encart--large">
+            <div className="detail__ligne-haute">
+              <span className="detail__numero">Réservation n° {reservation.id}</span>
+              <span className={`badge ${reservationStatusTone(reservation.status)}`}>
+                {reservationStatusLabel(reservation.status)}
+              </span>
+            </div>
             <h1>{reservation.pharmacyName}</h1>
+            <dl className="detail__chiffres">
+              <div>
+                <dt>Créée le</dt>
+                <dd>{formatDateTime(reservation.createdAt)}</dd>
+              </div>
+              <div>
+                <dt>À retirer avant</dt>
+                <dd>{formatDateTime(reservation.expiresAt)}</dd>
+              </div>
+              <div>
+                <dt>Total</dt>
+                <dd className="price">{formatFcfa(reservation.totalFcfa)}</dd>
+              </div>
+            </dl>
+            <div className="row">
+              <Link className="button button--soft" href={`/officines/${reservation.pharmacyId}`}>
+                Voir l&apos;officine
+              </Link>
+              {canCancel ? <CancelReservationButton reservationId={reservation.id} /> : null}
+            </div>
           </div>
-          <span className={`badge ${reservationStatusTone(reservation.status)}`}>
-            {reservationStatusLabel(reservation.status)}
-          </span>
-        </div>
-        <dl className="detail-grid">
-          <dt>Créée le</dt>
-          <dd>{formatDateTime(reservation.createdAt)}</dd>
-          <dt>Valable jusqu&apos;au</dt>
-          <dd>{formatDateTime(reservation.expiresAt)}</dd>
-          <dt>Total</dt>
-          <dd className="price">{formatFcfa(reservation.totalFcfa)}</dd>
-        </dl>
-        <div className="row">
-          <Link className="button button--ghost" href={`/officines/${reservation.pharmacyId}`}>
-            Voir l&apos;officine
-          </Link>
-          {canWithdraw ? <span className="badge badge--success">Prête au retrait</span> : null}
-          {canCancel ? <CancelReservationButton reservationId={reservation.id} /> : null}
-        </div>
-      </header>
 
-      <div className="dashboard-grid">
-        <div className="dashboard-grid__main">
-          <section className="card stack">
+          <div className="encart encart--large">
             <h2>Suivi de la réservation</h2>
             {failed ? (
               <div className="stack stack--tight">
@@ -105,18 +101,9 @@ export default async function ReservationDetailPage({ params }: PageProps) {
             ) : (
               <ReservationTimeline status={reservation.status} />
             )}
-            {reservation.status === "DELAI_PROPOSE" ? (
-              <div className="stack stack--tight">
-                <p className="small muted">
-                  L&apos;officine propose une mise à disposition le{" "}
-                  {formatDateTime(reservation.proposedReadyAt ?? null)}.
-                </p>
-                <DelayResponseButtons reservationId={reservation.id} />
-              </div>
-            ) : null}
-          </section>
+          </div>
 
-          <section className="stack">
+          <div className="detail__medicaments">
             <h2>Médicaments</h2>
             <ul className="offer-list">
               {reservation.items.map(item => (
@@ -131,40 +118,40 @@ export default async function ReservationDetailPage({ params }: PageProps) {
                 </li>
               ))}
             </ul>
-          </section>
-        </div>
+          </div>
+        </section>
 
-        <aside className="dashboard-grid__aside">
-          <section className="card stack stack--tight">
-            <span className="eyebrow">Retrait</span>
-            <h2>Votre code personnel.</h2>
-            {withdrawalCode ? (
-              <p className="withdrawal-code" role="status" aria-live="polite">
-                <strong>{withdrawalCode}</strong>
+        <aside className="detail__cote">
+          <div className="ticket ticket--code">
+            <div className="ticket__haut">
+              <h2>Au comptoir</h2>
+              <p className="ticket__numero ticket__numero--grand">
+                <span>N° de réservation</span>
+                <strong>{reservation.id}</strong>
               </p>
-            ) : (
+            </div>
+            <div className="ticket__bas ticket--code__bas">
               <p className="small muted">
-                Dès que la commande est prête, votre code de retrait apparaîtra ici, dans votre espace
-                privé.
+                {reservation.status === "VALIDE"
+                  ? `Présentez-vous avant le ${formatDateTime(reservation.expiresAt)} et donnez ce numéro au comptoir.`
+                  : reservation.status === "EN_ATTENTE"
+                    ? "Attendez que l'officine valide la demande avant de vous déplacer."
+                    : "Cette réservation n'est plus active."}
               </p>
-            )}
-            <p className="small muted">
-              Présentez ce code à l&apos;officine pour récupérer vos médicaments.
-            </p>
-            <Link className="button button--ghost button--block" href="/compte/notifications">
-              Voir mes notifications
-            </Link>
-          </section>
-
-          <section className="card card--flat stack stack--tight">
-            <h3>Besoin d&apos;aide ?</h3>
-            <p className="small muted">
+            </div>
+          </div>
+          <div className="encart encart--menthe">
+            <strong>Besoin d&apos;aide ?</strong>
+            <span className="small">
               Contactez directement l&apos;officine pour toute question sur votre réservation.
-            </p>
-            <Link className="small" href={`/officines/${reservation.pharmacyId}`}>
+            </span>
+            <Link className="button button--ink" href={`/officines/${reservation.pharmacyId}`}>
               Coordonnées de l&apos;officine
             </Link>
-          </section>
+          </div>
+          <Link className="accueil-lien" href="/compte/notifications">
+            Voir mes notifications →
+          </Link>
         </aside>
       </div>
     </div>

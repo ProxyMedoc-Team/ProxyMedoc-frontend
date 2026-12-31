@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { authedBackendFetch } from "@/lib/backendSession";
+import { lireNombreNonLues } from "@/lib/proxymedoc/serveur";
 import { requireSession } from "@/lib/dal";
 import type { NotificationSpace } from "@/features/notifications/types";
 
@@ -9,12 +9,7 @@ type Props = {
 
 export async function NotificationBell({ space }: Props) {
   const session = await requireSession();
-  const result = await authedBackendFetch<{ count: number }>(
-    session,
-    "/api/notifications/unread-count",
-    space
-  );
-  const count = result.ok ? Math.max(0, result.data.count) : 0;
+  const count = await lireNombreNonLues(session, space);
   const href = space === "MOI" ? "/compte/notifications" : "/officine/notifications";
 
   return (

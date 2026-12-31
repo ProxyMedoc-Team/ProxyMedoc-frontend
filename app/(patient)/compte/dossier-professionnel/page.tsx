@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ProfessionalDossierScreen } from "@/features/professionals/ProfessionalDossierScreen";
-import type { ProfessionalDossier, ProfessionalKind } from "@/features/professionals/types";
-import { authedBackendFetch } from "@/lib/backendSession";
+import type { ProfessionalKind } from "@/features/professionals/types";
+import { lireDossier } from "@/lib/proxymedoc/serveur";
 import { requireSession } from "@/lib/dal";
 import { normalizeActiveSpace } from "@/lib/session";
 
@@ -20,11 +20,7 @@ export default async function DossierProfessionnelPage({
   const session = await requireSession();
   const { kind } = await searchParams;
   const activeSpace = normalizeActiveSpace(session.activeSpace);
-  const result = await authedBackendFetch<ProfessionalDossier | null>(
-    session,
-    "/api/professionals/me",
-    activeSpace
-  );
+  const result = await lireDossier(session);
   const dossier = result.ok ? result.data : null;
   const initialKind: ProfessionalKind = kind === "MEDECIN" ? "MEDECIN" : "PHARMACIEN";
 
@@ -39,7 +35,7 @@ export default async function DossierProfessionnelPage({
         <h1>Devenir médecin ou pharmacien.</h1>
         <p className="lead">
           Déposez vos pièces justificatives et suivez la validation de votre dossier par
-          l&apos;équipe Proxymedoc.
+          l&apos;équipe ProxyMédoc.
         </p>
       </header>
 
