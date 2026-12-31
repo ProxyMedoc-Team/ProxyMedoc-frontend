@@ -30,7 +30,7 @@ export default async function ComptePage() {
   const result = await lireReservations(session);
   const reservations = result.ok ? result.data : [];
   const actives = activeReservations(reservations);
-  const pretes = actives.filter(reservation => reservation.status === "VALIDE");
+  const pretes = actives.filter(reservation => reservation.status === "VALIDE" || reservation.status === "PRETE");
   const retirees = reservations.filter(reservation => reservation.status === "RETIREE");
   const premiere = pretes[0] ?? actives[0];
   const autres = actives.filter(reservation => reservation.id !== premiere?.id).slice(0, 3);
