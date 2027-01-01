@@ -8,7 +8,7 @@ type ActionsProps = {
   status: string;
 };
 
-type Statut = "VALIDE" | "REFUSEE" | "RETIREE";
+type Statut = "VALIDE" | "REFUSEE";
 
 async function readError(response: Response, fallback: string): Promise<string> {
   const data = (await response.json().catch(() => ({}))) as { message?: string };
@@ -17,14 +17,17 @@ async function readError(response: Response, fallback: string): Promise<string> 
 
 /**
  * Actions de l'officine sur une réservation (PATCH /api/reservations/{id}/statut) :
- * EN_ATTENTE → VALIDE ou REFUSEE (motif requis), VALIDE → RETIREE au comptoir.
+ * EN_ATTENTE → VALIDE ou REFUSEE (motif requis).
+ *
+ * Le retrait au comptoir ne passe plus par cette route : le backend le refuse. Il se fait par
+ * POST /api/reservations/{id}/delivrer (code de retrait, règlement, reçu), qui arrivera avec le
+ * parcours de réservation du bloc 4.
  */
 export function ReservationActions({ reservationId, status }: ActionsProps) {
   const router = useRouter();
   const [pending, setPending] = useState<Statut | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refusing, setRefusing] = useState(false);
-  const [confirmRetrait, setConfirmRetrait] = useState(false);
   const [reason, setReason] = useState("");
 
   async function changer(statut: Statut) {
@@ -52,7 +55,6 @@ export function ReservationActions({ reservationId, status }: ActionsProps) {
         return;
       }
       setRefusing(false);
-      setConfirmRetrait(false);
       router.refresh();
     } catch {
       setError("Le service est momentanément injoignable. Réessayez dans un instant.");
@@ -129,43 +131,10 @@ export function ReservationActions({ reservationId, status }: ActionsProps) {
       ) : null}
 
       {status === "VALIDE" ? (
-        confirmRetrait ? (
-          <div className="stack stack--tight" role="alertdialog" aria-label="Confirmer le retrait">
-            <p className="small">
-              Les boîtes réservées sortiront du stock. Confirmez seulement si le patient est au comptoir.
-            </p>
-            <div className="row">
-              <button
-                className="button button--primary"
-                type="button"
-                onClick={() => changer("RETIREE")}
-                disabled={pending !== null}
-                autoFocus
-              >
-                {pending === "RETIREE" ? "Enregistrement…" : "Oui, remis au patient"}
-              </button>
-              <button
-                className="button button--ghost"
-                type="button"
-                onClick={() => setConfirmRetrait(false)}
-                disabled={pending !== null}
-              >
-                Retour
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="row">
-            <button
-              className="button button--primary"
-              type="button"
-              onClick={() => setConfirmRetrait(true)}
-              disabled={pending !== null}
-            >
-              Enregistrer le retrait
-            </button>
-          </div>
-        )
+        <p className="small muted">
+          Demande validée : les boîtes restent réservées pour le patient. La remise au comptoir, avec le
+          code de retrait et le reçu, sera disponible dans une prochaine version.
+        </p>
       ) : null}
     </div>
   );

@@ -18,6 +18,8 @@ const FILTERS = [
   { label: "Toutes", value: "" },
   { label: "À valider", value: "EN_ATTENTE" },
   { label: "À retirer", value: "VALIDE" },
+  { label: "En préparation", value: "EN_PREPARATION" },
+  { label: "Prêtes", value: "PRETE" },
   { label: "Retirées", value: "RETIREE" },
   { label: "Refusées", value: "REFUSEE" },
   { label: "Annulées", value: "ANNULEE" },

@@ -7,7 +7,7 @@ export type ReservationItem = {
 };
 
 /**
- * Cycle de vie du backend : EN_ATTENTE → VALIDE (ou REFUSEE) → RETIREE ;
+ * Cycle de vie du backend : EN_ATTENTE → VALIDE (ou REFUSEE) → EN_PREPARATION → PRETE → RETIREE ;
  * le patient peut annuler (ANNULEE) ; une réservation non retirée à temps devient EXPIREE.
  */
 export type Reservation = {
@@ -30,6 +30,10 @@ export function reservationStatusLabel(status: string): string {
       return "En attente de l'officine";
     case "VALIDE":
       return "Validée · à retirer";
+    case "EN_PREPARATION":
+      return "En préparation";
+    case "PRETE":
+      return "Prête au retrait";
     case "RETIREE":
       return "Retirée";
     case "REFUSEE":
@@ -46,6 +50,7 @@ export function reservationStatusLabel(status: string): string {
 export function reservationStatusTone(status: string): string {
   switch (status) {
     case "VALIDE":
+    case "PRETE":
       return "badge--success";
     case "RETIREE":
       return "badge--muted";
@@ -91,9 +96,7 @@ export function formatDate(value: string | null): string {
 
 export function activeReservations(reservations: Reservation[]): Reservation[] {
   return reservations.filter(reservation =>
-    ["EN_ATTENTE", "VALIDE"].includes(
-      reservation.status
-    )
+    ["EN_ATTENTE", "VALIDE", "EN_PREPARATION", "PRETE"].includes(reservation.status)
   );
 }
 
