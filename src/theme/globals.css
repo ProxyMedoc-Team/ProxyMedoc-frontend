@@ -4430,3 +4430,125 @@ a.notification-item:hover {
   height: 20px;
   accent-color: var(--color-primary);
 }
+
+/* Profil (blocs repliables) */
+.profil-blocs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.profil-bloc {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+  overflow: clip;
+}
+
+.profil-bloc[open] {
+  box-shadow: var(--shadow-card);
+}
+
+.profil-bloc__tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.profil-bloc__tete::-webkit-details-marker {
+  display: none;
+}
+
+.profil-bloc__tete:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+  border-radius: calc(var(--radius-card) - 2px);
+}
+
+.profil-bloc__titre {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.profil-bloc__nom {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.profil-bloc__resume {
+  font-size: 15px;
+  color: var(--color-muted);
+}
+
+.profil-bloc__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.profil-bloc__chevron {
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid var(--color-muted);
+  border-bottom: 2px solid var(--color-muted);
+  transform: rotate(45deg);
+  transition: transform 0.2s var(--ease);
+  margin-left: 8px;
+  flex-shrink: 0;
+}
+
+.profil-bloc[open] .profil-bloc__chevron {
+  transform: rotate(-135deg);
+}
+
+.profil-bloc__contenu {
+  padding: 0 24px 24px;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.profil-bloc__contenu > :first-child {
+  margin-top: 18px;
+}
+
+.profil-bloc__details {
+  border-top: 1px dashed var(--color-border);
+  padding-top: 12px;
+}
+
+.profil-bloc__details > summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-primary-strong);
+  padding: 6px 0;
+}
+
+.profil-bloc__details[open] > summary {
+  margin-bottom: 10px;
+}
+
+@media (max-width: 700px) {
+  .profil-bloc__tete {
+    padding: 18px 18px;
+    align-items: flex-start;
+  }
+  .profil-bloc__contenu {
+    padding: 0 18px 20px;
+  }
+  .profil-bloc__meta {
+    gap: 8px;
+  }
+}

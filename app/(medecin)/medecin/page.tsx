@@ -27,9 +27,6 @@ export default function MedecinPage() {
           <Link className="button button--ghost" href="/compte/profil">
             Voir mon profil
           </Link>
-          <Link className="button button--ghost" href="/compte">
-            Retour à l&apos;espace patient
-          </Link>
         </div>
       </section>
     </div>

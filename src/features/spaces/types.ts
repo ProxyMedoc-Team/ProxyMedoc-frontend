@@ -17,14 +17,25 @@ export type SpacesResponse = {
 };
 
 export const SPACE_LABELS: Record<ActiveSpace, string> = {
-  MOI: "Moi",
-  MEDECIN: "Médecin",
-  OFFICINE: "Officine",
-  PLATEFORME: "Plateforme"
+  MOI: "Mon espace",
+  MEDECIN: "Espace médecin",
+  OFFICINE: "Espace officine",
+  PLATEFORME: "Espace plateforme"
+};
+
+export const SPACE_LANDING_PATHS: Record<ActiveSpace, string> = {
+  MOI: "/compte",
+  MEDECIN: "/medecin",
+  OFFICINE: "/officine",
+  PLATEFORME: "/plateforme"
 };
 
 export function spaceLabel(space: string): string {
   return SPACE_LABELS[space as ActiveSpace] ?? space;
+}
+
+export function landingPathForSpace(space: string): string {
+  return SPACE_LANDING_PATHS[space as ActiveSpace] ?? "/compte";
 }
 
 /** Normalisation côté client (sans dépendance serveur) des espaces renvoyés par le BFF. */

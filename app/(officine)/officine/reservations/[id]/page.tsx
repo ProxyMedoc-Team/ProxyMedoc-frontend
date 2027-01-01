@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReservationActions } from "@/features/pharmacy/ReservationActions";
+import { ReservationMessages } from "@/features/pharmacy/ReservationMessages";
 import { ReservationTimeline } from "@/features/reservations/ReservationTimeline";
 import {
   formatDateTime,
@@ -132,6 +133,8 @@ export default async function OfficineReservationPage({ params }: PageProps) {
               ))}
             </ul>
           </div>
+
+          <ReservationMessages reservationId={reservation.id} />
         </section>
 
         <aside className="detail__cote panneau" aria-label="Actions sur la réservation">

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AjoutProduit } from "@/features/pharmacy/AjoutProduit";
+import { ExportsOfficine } from "@/features/pharmacy/ExportsOfficine";
 import { StockActions, type StockView } from "@/features/pharmacy/StockActions";
 import { formatDateTime, formatFcfa } from "@/features/reservations/types";
 import { requireSession } from "@/lib/dal";
@@ -42,11 +44,40 @@ function mouvement(type: string) {
   return MOUVEMENTS[type.toUpperCase()] ?? { libelle: type, ton: "badge--muted" };
 }
 
-export default async function StockPage() {
+type PageProps = {
+  searchParams: Promise<{ q?: string | string[]; etat?: string | string[]; sousSeuil?: string | string[] }>;
+};
+
+function one(v: string | string[] | undefined): string {
+  return (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
+}
+
+const ETATS = [
+  { label: "Toutes", value: "" },
+  { label: "Sous seuil", value: "SOUS_SEUIL" },
+  { label: "Rupture", value: "RUPTURE" },
+  { label: "Désactivées", value: "INACTIVE" }
+];
+
+function lien(f: { q?: string; etat?: string; sousSeuil?: boolean }) {
+  const p = new URLSearchParams();
+  if (f.q) p.set("q", f.q);
+  if (f.etat) p.set("etat", f.etat);
+  if (f.sousSeuil) p.set("sousSeuil", "1");
+  const qs = p.toString();
+  return qs ? `/officine/stock?${qs}` : "/officine/stock";
+}
+
+export default async function StockPage({ searchParams }: PageProps) {
+  const sp = await searchParams;
+  const q = one(sp.q).slice(0, 100);
+  const etat = one(sp.etat);
+  const sousSeuil = one(sp.sousSeuil) === "1" || etat === "SOUS_SEUIL";
   const session = await requireSession();
-  // GET /api/officine/offres puis les derniers mouvements de chaque offre.
-  const result = await lireStock(session);
+  // GET /api/officine/offres (filtres serveur) puis les derniers mouvements.
+  const result = await lireStock(session, { q, etat: etat === "SOUS_SEUIL" ? "" : etat, sousSeuil, taille: 100 });
   const historyResult = result.ok ? await lireMouvements(session, result.data) : null;
+  const hasFilters = Boolean(q || etat || sousSeuil);
 
   return (
     <div className="espace espace--serre">
@@ -55,10 +86,33 @@ export default async function StockPage() {
           <h1>Votre stock, en direct.</h1>
           <p className="espace__lead">Le patient ne voit que la disponibilité, jamais les quantités.</p>
         </div>
-        {result.ok && result.data.length > 0 ? <AjoutProduit /> : null}
+        {result.ok && (result.data.length > 0 || hasFilters) ? <AjoutProduit /> : null}
       </header>
 
-      {result.ok && result.data.length === 0 ? <AjoutProduit ouvertParDefaut /> : null}
+      <form className="form form--inline" action="/officine/stock" method="get" aria-label="Filtrer le stock">
+        <div className="field">
+          <label htmlFor="stock-q">Rechercher un produit</label>
+          <input id="stock-q" name="q" type="search" defaultValue={q} placeholder="Nom, dosage…" />
+        </div>
+        <div className="row">
+          <button className="button button--primary" type="submit">Filtrer</button>
+          {hasFilters ? <Link className="button button--ghost" href="/officine/stock">Réinitialiser</Link> : null}
+        </div>
+      </form>
+
+      <nav className="tabs" aria-label="Filtrer le stock">
+        {ETATS.map(f => {
+          const active = (f.value === "SOUS_SEUIL" ? sousSeuil && !etat : etat === f.value && !sousSeuil) || (f.value === "" && !etat && !sousSeuil);
+          const href = f.value === "SOUS_SEUIL" ? lien({ q, sousSeuil: true }) : lien({ q, etat: f.value || undefined });
+          return (
+            <Link key={f.value || "all"} className={`tab${active ? " tab--active" : ""}`} href={href} aria-current={active ? "page" : undefined}>
+              {f.label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {result.ok && result.data.length === 0 && !hasFilters ? <AjoutProduit ouvertParDefaut /> : null}
 
       {!result.ok ? (
         <p className="alert alert--error" role="alert">
@@ -67,21 +121,21 @@ export default async function StockPage() {
             : "Le stock ne peut pas être chargé pour le moment."}
         </p>
       ) : result.data.length === 0 ? (
-        <div className="empty">Aucun produit enregistré dans le stock. Ajoutez votre premier produit ci-dessus.</div>
+        <div className="empty">{hasFilters ? "Aucun produit ne correspond à ce filtre." : "Aucun produit enregistré dans le stock. Ajoutez votre premier produit ci-dessus."}</div>
       ) : (
         <ul className="stock-grille">
           {result.data.map(stock => {
-            const etat = etatStock(stock);
+            const etatStockValue = etatStock(stock);
             return (
-              <li className={`stock-carte ${etat.carte}`} key={stock.medicineId}>
+              <li className={`stock-carte ${etatStockValue.carte}`} key={stock.medicineId}>
                 <div className="stock-carte__tete">
                   <div>
-                    <h2>{stock.medicineName}</h2>
+                    <h2><Link href={`/officine/stock/${encodeURIComponent(stock.medicineId)}`}>{stock.medicineName}</Link></h2>
                     <span className="small muted">
                       {[stock.dosage, stock.form, formatFcfa(stock.priceFcfa)].filter(Boolean).join(" · ")}
                     </span>
                   </div>
-                  <span className={`badge ${etat.ton}`}>{etat.libelle}</span>
+                  <span className={`badge ${etatStockValue.ton}`}>{etatStockValue.libelle}</span>
                 </div>
                 <dl className="stock-carte__chiffres">
                   <div>
@@ -109,6 +163,8 @@ export default async function StockPage() {
           })}
         </ul>
       )}
+
+      <ExportsOfficine />
 
       {historyResult?.ok ? (
         <section className="encart encart--large">

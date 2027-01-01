@@ -6,19 +6,22 @@ import type { StockOffre } from "@/lib/proxymedoc/serveur";
 
 export type StockView = StockOffre;
 
-type Mode = "recevoir" | "sortie" | "inventaire" | "seuil" | "activation";
+type Mode = "recevoir" | "sortie" | "ajustement" | "inventaire" | "seuil" | "modifier" | "activation";
 
 const MODES: { value: Mode; label: (stock: StockView) => string }[] = [
   { value: "recevoir", label: () => "Recevoir" },
   { value: "sortie", label: () => "Sortie" },
+  { value: "ajustement", label: () => "Ajustement" },
   { value: "inventaire", label: () => "Inventaire" },
   { value: "seuil", label: () => "Seuil" },
+  { value: "modifier", label: () => "Modifier" },
   { value: "activation", label: stock => (stock.active ? "Désactiver" : "Réactiver") }
 ];
 
 const MOTIFS: Partial<Record<Mode, string>> = {
   recevoir: "Réception fournisseur",
   sortie: "Sortie comptoir",
+  ajustement: "Ajustement de stock",
   inventaire: "Inventaire"
 };
 
@@ -34,6 +37,10 @@ export function StockActions({ stock }: { stock: StockView }) {
   const [quantite, setQuantite] = useState("");
   const [reason, setReason] = useState("");
   const [threshold, setThreshold] = useState(String(stock.alertThreshold));
+  const [prix, setPrix] = useState(String(stock.priceFcfa));
+  const [uniteVente, setUniteVente] = useState("boîte");
+  const [publiee, setPubliee] = useState(stock.published);
+  const [delivrable, setDelivrable] = useState(stock.deliverable);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const base = `/api/app/api/officine/offres/${encodeURIComponent(stock.medicineId)}`;
@@ -43,6 +50,11 @@ export function StockActions({ stock }: { stock: StockView }) {
     setError(null);
     setQuantite(value === "inventaire" ? String(stock.physicalQuantity) : "");
     setReason(MOTIFS[value] ?? "");
+    if (value === "modifier") {
+      setPrix(String(stock.priceFcfa));
+      setPubliee(stock.published);
+      setDelivrable(stock.deliverable);
+    }
     setMode(current => (current === value ? null : value));
   }
 
@@ -72,18 +84,25 @@ export function StockActions({ stock }: { stock: StockView }) {
 
   function valider(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (mode === "recevoir" || mode === "sortie" || mode === "inventaire") {
+    if (mode === "recevoir" || mode === "sortie" || mode === "inventaire" || mode === "ajustement") {
       const value = Number(quantite);
-      const minimum = mode === "inventaire" ? 0 : 1;
-      if (!Number.isInteger(value) || value < minimum) {
-        setError(mode === "inventaire" ? "Saisissez la quantité comptée (0 ou plus)." : "Saisissez une quantité positive.");
-        return;
+      if (mode === "ajustement") {
+        if (!Number.isInteger(value) || value === 0) {
+          setError("Saisissez un ajustement non nul (ex. -2 ou 3).");
+          return;
+        }
+      } else {
+        const minimum = mode === "inventaire" ? 0 : 1;
+        if (!Number.isInteger(value) || value < minimum) {
+          setError(mode === "inventaire" ? "Saisissez la quantité comptée (0 ou plus)." : "Saisissez une quantité positive.");
+          return;
+        }
       }
       if (!reason.trim()) {
         setError("Le motif est obligatoire.");
         return;
       }
-      const type = mode === "recevoir" ? "ENTREE" : mode === "sortie" ? "SORTIE" : "INVENTAIRE";
+      const type = mode === "recevoir" ? "ENTREE" : mode === "sortie" ? "SORTIE" : mode === "ajustement" ? "AJUSTEMENT" : "INVENTAIRE";
       void envoyer("/mouvements", "POST", { type, quantite: value, motif: reason.trim() }, "Le mouvement n'a pas pu être enregistré.");
     } else if (mode === "seuil") {
       const value = Number(threshold);
@@ -92,12 +111,21 @@ export function StockActions({ stock }: { stock: StockView }) {
         return;
       }
       void envoyer("", "PATCH", { seuilAlerte: value }, "Le seuil n'a pas pu être enregistré.");
+    } else if (mode === "modifier") {
+      const valuePrix = Number(prix);
+      if (!Number.isInteger(valuePrix) || valuePrix < 0) {
+        setError("Le prix doit être un entier FCFA positif ou nul.");
+        return;
+      }
+      const body: Record<string, unknown> = { prix: valuePrix, publiee, delivrable };
+      if (uniteVente.trim()) body.uniteVente = uniteVente.trim();
+      void envoyer("", "PATCH", body, "L'offre n'a pas pu être modifiée.");
     } else if (mode === "activation") {
       void envoyer(stock.active ? "/desactiver" : "/reactiver", "POST", undefined, "La modification n'a pas pu être enregistrée.");
     }
   }
 
-  const avecQuantite = mode === "recevoir" || mode === "sortie" || mode === "inventaire";
+  const avecQuantite = mode === "recevoir" || mode === "sortie" || mode === "inventaire" || mode === "ajustement";
 
   return (
     <>
@@ -122,18 +150,38 @@ export function StockActions({ stock }: { stock: StockView }) {
           {avecQuantite ? (
             <div className="field">
               <label htmlFor={`${idBase}-quantite`}>
-                {mode === "recevoir" ? "Quantité reçue" : mode === "sortie" ? "Quantité sortie" : "Quantité comptée en rayon"}
+                {mode === "recevoir" ? "Quantité reçue" : mode === "sortie" ? "Quantité sortie" : mode === "ajustement" ? "Ajustement (+/-)" : "Quantité comptée en rayon"}
               </label>
               <input
                 id={`${idBase}-quantite`}
                 type="number"
-                min={mode === "inventaire" ? 0 : 1}
+                min={mode === "inventaire" ? 0 : mode === "ajustement" ? undefined : 1}
                 inputMode="numeric"
                 value={quantite}
                 onChange={event => setQuantite(event.target.value)}
                 autoFocus
               />
             </div>
+          ) : null}
+          {mode === "modifier" ? (
+            <>
+              <div className="field">
+                <label htmlFor={`${idBase}-prix`}>Prix (FCFA)</label>
+                <input id={`${idBase}-prix`} type="number" min="0" step="1" inputMode="numeric" value={prix} onChange={e => setPrix(e.target.value)} autoFocus />
+              </div>
+              <div className="field">
+                <label htmlFor={`${idBase}-unite`}>Unité de vente</label>
+                <input id={`${idBase}-unite`} type="text" maxLength={30} value={uniteVente} onChange={e => setUniteVente(e.target.value)} placeholder="boîte, flacon…" />
+              </div>
+              <label className="small" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input type="checkbox" checked={publiee} onChange={e => setPubliee(e.target.checked)} />
+                Visible dans la recherche patients
+              </label>
+              <label className="small" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input type="checkbox" checked={delivrable} onChange={e => setDelivrable(e.target.checked)} />
+                Délivrable
+              </label>
+            </>
           ) : null}
           {mode === "seuil" ? (
             <div className="field">

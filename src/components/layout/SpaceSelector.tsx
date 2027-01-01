@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import {
+  landingPathForSpace,
   normalizeClientSpace,
   spaceLabel,
   type ActiveSpace,
@@ -30,6 +31,10 @@ export function SpaceSelector({ activeSpace, spaces }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setCurrent(activeSpace);
+  }, [activeSpace]);
+
+  useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
@@ -41,8 +46,6 @@ export function SpaceSelector({ activeSpace, spaces }: Props) {
         const brut = (await response.json().catch(() => null)) as unknown;
         if (!brut || cancelled) return;
         const data: SpacesResponse = versEspaces(brut, activeSpace);
-        const active = normalizeClientSpace(data.activeSpace);
-        if (active) setCurrent(active);
         if (Array.isArray(data.spaces)) {
           setEntries(
             data.spaces.filter(
@@ -113,7 +116,7 @@ export function SpaceSelector({ activeSpace, spaces }: Props) {
         data.landingPath.startsWith("/") &&
         !data.landingPath.startsWith("//")
           ? data.landingPath
-          : "/compte";
+          : landingPathForSpace(nextSpace);
       setCurrent(nextSpace);
       setOpen(false);
       router.push(landingPath);
@@ -140,7 +143,6 @@ export function SpaceSelector({ activeSpace, spaces }: Props) {
           setOpen(value => !value);
         }}
       >
-        <span className="space-selector__eyebrow">Espace actif</span>
         <span className="space-selector__label">{spaceLabel(current)}</span>
         <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">
           <path

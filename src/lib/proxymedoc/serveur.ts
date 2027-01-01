@@ -14,16 +14,28 @@ import {
   avecPrix,
   contenu,
   versEspaces,
+  versConversation,
   versDossier,
+  versGardes,
   versHabilitations,
+  versHoraires,
+  versMaPharmacie,
   versNotifications,
   versOffre,
   versOffrePharmacie,
   versOffres,
   versOfficine,
   versOfficines,
+  versPersonnel,
   versReservations,
-  type Habilitation
+  versSignalementsOfficine,
+  type ConversationReservation,
+  type GardeOfficine,
+  type Habilitation,
+  type HorairesOfficine,
+  type MaPharmacie,
+  type MembrePersonnel,
+  type SignalementOfficine
 } from "@/lib/proxymedoc/mapping";
 
 function convertir<A, B>(result: BackendResult<A>, f: (data: A) => B): BackendResult<B> {
@@ -112,10 +124,66 @@ function versStock(o: Record<string, unknown>): StockOffre {
   };
 }
 
-export async function lireStock(session: SessionPayload): Promise<BackendResult<StockOffre[]>> {
+export type StockFiltres = {
+  q?: string;
+  etat?: string;
+  sousSeuil?: boolean;
+  page?: number;
+  taille?: number;
+  tri?: string;
+};
+
+function versStockPage(data: unknown): { items: StockOffre[]; total: number; pages: number; page: number } {
+  const o = (data !== null && typeof data === "object" && !Array.isArray(data)) ? (data as Record<string, unknown>) : null;
+  return {
+    items: contenu(data).map(versStock),
+    total: typeof o?.total === "number" ? o.total : contenu(data).length,
+    pages: typeof o?.pages === "number" ? o.pages : 1,
+    page: typeof o?.page === "number" ? o.page : 0
+  };
+}
+
+export async function lireStock(
+  session: SessionPayload,
+  filtres: StockFiltres = {}
+): Promise<BackendResult<StockOffre[]>> {
+  const params = new URLSearchParams();
+  params.set("taille", String(filtres.taille ?? 100));
+  if (typeof filtres.page === "number") params.set("page", String(filtres.page));
+  if (filtres.q?.trim()) params.set("q", filtres.q.trim());
+  if (filtres.etat?.trim()) params.set("etat", filtres.etat.trim());
+  if (filtres.sousSeuil) params.set("sousSeuil", "true");
+  if (filtres.tri?.trim()) params.set("tri", filtres.tri.trim());
   return convertir(
-    await authedBackendFetch<unknown>(session, "/api/officine/offres?taille=100"),
+    await authedBackendFetch<unknown>(session, `/api/officine/offres?${params.toString()}`),
     data => contenu(data).map(versStock)
+  );
+}
+
+export async function lireStockPage(
+  session: SessionPayload,
+  filtres: StockFiltres = {}
+): Promise<BackendResult<{ items: StockOffre[]; total: number; pages: number; page: number }>> {
+  const params = new URLSearchParams();
+  params.set("taille", String(filtres.taille ?? 20));
+  if (typeof filtres.page === "number") params.set("page", String(filtres.page));
+  if (filtres.q?.trim()) params.set("q", filtres.q.trim());
+  if (filtres.etat?.trim()) params.set("etat", filtres.etat.trim());
+  if (filtres.sousSeuil) params.set("sousSeuil", "true");
+  if (filtres.tri?.trim()) params.set("tri", filtres.tri.trim());
+  return convertir(
+    await authedBackendFetch<unknown>(session, `/api/officine/offres?${params.toString()}`),
+    versStockPage
+  );
+}
+
+export async function lireOffre(
+  session: SessionPayload,
+  id: string
+): Promise<BackendResult<StockOffre>> {
+  return convertir(
+    await authedBackendFetch<Record<string, unknown>>(session, `/api/officine/offres/${encodeURIComponent(id)}`),
+    data => versStock(data as Record<string, unknown>)
   );
 }
 
@@ -136,6 +204,44 @@ export type MouvementStock = {
   reason: string | null;
   date: string | null;
 };
+
+export async function lireMouvementsOffre(
+  session: SessionPayload,
+  medicineId: string,
+  opts: { page?: number; taille?: number; tri?: string } = {}
+): Promise<BackendResult<{ items: MouvementStock[]; total: number; pages: number; page: number }>> {
+  const params = new URLSearchParams();
+  params.set("taille", String(opts.taille ?? 20));
+  if (typeof opts.page === "number") params.set("page", String(opts.page));
+  if (opts.tri?.trim()) params.set("tri", opts.tri.trim());
+  const result = await authedBackendFetch<unknown>(
+    session,
+    `/api/officine/offres/${encodeURIComponent(medicineId)}/mouvements?${params.toString()}`
+  );
+  if (!result.ok) return result;
+  const o = (result.data !== null && typeof result.data === "object" && !Array.isArray(result.data))
+    ? (result.data as Record<string, unknown>) : null;
+  const items = contenu(result.data).map(m => ({
+    id: String(m.id),
+    medicineId,
+    medicineName: "",
+    type: typeof m.type === "string" ? m.type : "",
+    quantity: typeof m.quantite === "number" ? m.quantite : 0,
+    before: typeof m.physiqueAvant === "number" ? m.physiqueAvant : null,
+    after: typeof m.physiqueApres === "number" ? m.physiqueApres : null,
+    reason: typeof m.motif === "string" ? m.motif : null,
+    date: typeof m.date === "string" ? m.date : null
+  }));
+  return {
+    ok: true,
+    data: {
+      items,
+      total: typeof o?.total === "number" ? o.total : items.length,
+      pages: typeof o?.pages === "number" ? o.pages : 1,
+      page: typeof o?.page === "number" ? o.page : 0
+    }
+  };
+}
 
 /** Historique : les derniers mouvements de chaque offre, fusionnés et triés. */
 export async function lireMouvements(
@@ -274,4 +380,67 @@ export async function lireDossier(
   session: SessionPayload
 ): Promise<BackendResult<import("@/features/professionals/types").ProfessionalDossier | null>> {
   return convertir(await authedBackendFetch<unknown>(session, "/api/habilitations/me", "MOI"), versDossier);
+}
+
+// ------------------------------------------------------------------ Messagerie réservation
+
+export async function lireConversationReservation(
+  session: SessionPayload,
+  reservationId: string
+): Promise<BackendResult<ConversationReservation>> {
+  return convertir(
+    await authedBackendFetch<unknown>(session, `/api/reservations/${encodeURIComponent(reservationId)}/messages`),
+    versConversation
+  );
+}
+
+// ------------------------------------------------------------------ Signalements (officine)
+
+export async function lireSignalementsOfficine(
+  session: SessionPayload,
+  opts: { statut?: string; page?: number; taille?: number; tri?: string } = {}
+): Promise<BackendResult<{ items: SignalementOfficine[]; total: number; pages: number; page: number }>> {
+  const params = new URLSearchParams();
+  params.set("taille", String(opts.taille ?? 20));
+  if (typeof opts.page === "number") params.set("page", String(opts.page));
+  if (opts.statut?.trim()) params.set("statut", opts.statut.trim());
+  if (opts.tri?.trim()) params.set("tri", opts.tri.trim());
+  const result = await authedBackendFetch<unknown>(session, `/api/officine/signalements?${params.toString()}`);
+  if (!result.ok) return result;
+  const o = (result.data !== null && typeof result.data === "object" && !Array.isArray(result.data))
+    ? (result.data as Record<string, unknown>) : null;
+  return {
+    ok: true,
+    data: {
+      items: versSignalementsOfficine(result.data),
+      total: typeof o?.total === "number" ? o.total : versSignalementsOfficine(result.data).length,
+      pages: typeof o?.pages === "number" ? o.pages : 1,
+      page: typeof o?.page === "number" ? o.page : 0
+    }
+  };
+}
+
+// ------------------------------------------------------------------ Ma pharmacie
+
+export async function lireMaPharmacie(session: SessionPayload): Promise<BackendResult<MaPharmacie>> {
+  const result = await authedBackendFetch<unknown>(session, "/api/pharmacies/me");
+  if (!result.ok) return result;
+  const m = versMaPharmacie(result.data);
+  return m ? { ok: true, data: m } : { ok: false, status: 500 };
+}
+
+// ------------------------------------------------------------------ Horaires / gardes
+
+export async function lireHorairesOfficine(session: SessionPayload): Promise<BackendResult<HorairesOfficine>> {
+  return convertir(await authedBackendFetch<unknown>(session, "/api/officine/horaires"), versHoraires);
+}
+
+export async function lireGardesOfficine(session: SessionPayload): Promise<BackendResult<GardeOfficine[]>> {
+  return convertir(await authedBackendFetch<unknown>(session, "/api/officine/gardes"), versGardes);
+}
+
+// ------------------------------------------------------------------ Personnel officine
+
+export async function lirePersonnelOfficine(session: SessionPayload): Promise<BackendResult<MembrePersonnel[]>> {
+  return convertir(await authedBackendFetch<unknown>(session, "/api/officine/personnel"), versPersonnel);
 }
