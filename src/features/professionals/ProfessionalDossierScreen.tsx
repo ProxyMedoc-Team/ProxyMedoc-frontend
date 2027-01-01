@@ -11,7 +11,7 @@ import {
   type ProfessionalDossier,
   type ProfessionalKind
 } from "@/features/professionals/types";
-import { messageErreur, versDemandesOfficine, versDossier, type DemandeOfficine } from "@/lib/proxymedoc/mapping";
+import { messageErreur, versDemandesOfficine, versDossier, versEspaces, type DemandeOfficine } from "@/lib/proxymedoc/mapping";
 import type { ActiveSpace } from "@/lib/sessionCore";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -48,6 +48,7 @@ export function ProfessionalDossierScreen({ dossier, initialKind, activeSpace }:
     dossier?.kind === "MEDECIN" || dossier?.kind === "PHARMACIEN" ? dossier.kind : initialKind
   );
   const [demandes, setDemandes] = useState<DemandeOfficine[]>([]);
+  const [hasOfficineSpace, setHasOfficineSpace] = useState(false);
   const spaceHeaders = { "X-Active-Space": activeSpace };
 
   // Habilitation
@@ -91,12 +92,17 @@ export function ProfessionalDossierScreen({ dossier, initialKind, activeSpace }:
 
   useEffect(() => {
     let annule = false;
-    fetch("/api/app/api/pharmacies/mes-demandes", { headers: { "X-Active-Space": activeSpace }, cache: "no-store" })
-      .then(response => (response.ok ? response.json() : null))
-      .then(data => {
-        if (!annule && data) setDemandes(versDemandesOfficine(data));
-      })
-      .catch(() => undefined);
+    Promise.all([
+      fetch("/api/app/api/pharmacies/mes-demandes", { headers: { "X-Active-Space": activeSpace }, cache: "no-store" }).catch(() => null),
+      fetch("/api/app/api/auth/contextes", { headers: { "X-Active-Space": activeSpace }, cache: "no-store" }).catch(() => null)
+    ]).then(async ([demandesRes, ctxRes]) => {
+      if (annule) return;
+      if (demandesRes?.ok) setDemandes(versDemandesOfficine(await demandesRes.json().catch(() => [])));
+      if (ctxRes?.ok) {
+        const spaces = versEspaces(await ctxRes.json().catch(() => null), "MOI");
+        setHasOfficineSpace(spaces.spaces.some(s => s.space === "OFFICINE"));
+      }
+    }).catch(() => undefined);
     return () => {
       annule = true;
     };
@@ -204,6 +210,7 @@ export function ProfessionalDossierScreen({ dossier, initialKind, activeSpace }:
 
   const habilitationEnCours = current?.status === "EN_ATTENTE" || current?.status === "VALIDE";
   const demandeEnCours = demandes.some(d => d.statut === "EN_ATTENTE" || d.statut === "VALIDEE");
+  const officineDejaRattachee = hasOfficineSpace || demandes.some(d => d.statut === "VALIDEE");
 
   return (
     <div className="stack">
@@ -255,7 +262,15 @@ export function ProfessionalDossierScreen({ dossier, initialKind, activeSpace }:
             </ul>
           ) : null}
 
-          {!demandeEnCours ? (
+          {officineDejaRattachee ? (
+            <p className="alert alert--info" role="status">
+              Une officine est déjà rattachée à ce compte. Un compte ne peut être titulaire que d&apos;une seule officine.
+            </p>
+          ) : demandeEnCours ? (
+            <p className="alert alert--info" role="status">
+              Une demande d&apos;ouverture est déjà en cours d&apos;examen.
+            </p>
+          ) : (
             <form className="form" onSubmit={demanderOuverture}>
               <div className="field">
                 <label htmlFor="nom-officine">Nom de l&apos;officine *</label>
@@ -329,7 +344,7 @@ export function ProfessionalDossierScreen({ dossier, initialKind, activeSpace }:
                 {envoiOfficine ? "Envoi…" : "Envoyer la demande d'ouverture"}
               </button>
             </form>
-          ) : null}
+          )}
         </section>
       ) : null}
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-type Espace = "public" | "patient" | "officine";
+type Espace = "public" | "patient" | "officine" | "medecin" | "plateforme";
 
 /** Liens du pied de page, par espace (composant Pied de la maquette). */
 const LIENS: Record<Espace, { href: string; label: string }[]> = {
@@ -14,12 +14,24 @@ const LIENS: Record<Espace, { href: string; label: string }[]> = {
     { href: "/compte", label: "Tableau de bord" },
     { href: "/compte/reservations", label: "Réservations" },
     { href: "/rechercher", label: "Rechercher" },
+    { href: "/compte/notifications", label: "Notifications" },
     { href: "/compte/profil", label: "Profil" }
   ],
   officine: [
-    { href: "/officine", label: "Demandes" },
+    { href: "/officine", label: "Tableau de bord" },
     { href: "/officine/stock", label: "Stock" },
+    { href: "/officine/signalements", label: "Signalements" },
+    { href: "/officine/horaires", label: "Horaires & gardes" },
+    { href: "/officine/personnel", label: "Personnel" },
+    { href: "/officine/ma-pharmacie", label: "Mon officine" },
     { href: "/officine/notifications", label: "Notifications" }
+  ],
+  medecin: [
+    { href: "/medecin", label: "Tableau de bord" },
+    { href: "/compte/profil", label: "Mon profil" }
+  ],
+  plateforme: [
+    { href: "/plateforme", label: "Tableau de bord" }
   ]
 };
 

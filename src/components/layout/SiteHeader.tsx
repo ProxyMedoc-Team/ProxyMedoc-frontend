@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { BrandMark } from "@/components/layout/BrandMark";
 import { DesktopNav, MobileNav, type NavItem } from "@/components/layout/NavMenu";
-import { getSession } from "@/lib/session";
+import { landingPathForSpace } from "@/features/spaces/types";
+import { getSession, normalizeActiveSpace } from "@/lib/session";
 
-// Liens publics de la maquette ; Rechercher et Officines passent par la connexion si besoin.
+// Liens publics de la maquette.
 const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Accueil", match: "exact" },
   { href: "/#etapes", label: "Comment ça marche", match: "none" },
@@ -13,6 +14,7 @@ const NAV_ITEMS: NavItem[] = [
 
 export async function SiteHeader() {
   const session = await getSession();
+  const espaceHref = session ? landingPathForSpace(normalizeActiveSpace(session.activeSpace)) : "/connexion";
 
   return (
     <header className="site-header">
@@ -25,7 +27,7 @@ export async function SiteHeader() {
           <DesktopNav items={NAV_ITEMS} label="Navigation principale" />
           <div className="site-actions">
             {session ? (
-              <Link className="button button--primary" href="/compte">
+              <Link className="button button--primary" href={espaceHref}>
                 Mon espace
               </Link>
             ) : (

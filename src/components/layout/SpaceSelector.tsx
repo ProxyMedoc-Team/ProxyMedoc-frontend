@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import {
+  landingPathForSpace,
   normalizeClientSpace,
   spaceLabel,
   type ActiveSpace,
@@ -12,7 +13,6 @@ import {
 import { versEspaces } from "@/lib/proxymedoc/mapping";
 
 type Props = {
-  /** Espace actif issu de la session signée : toujours visible dans l'en-tête (D-NAV2). */
   activeSpace: ActiveSpace;
   spaces: SpaceEntry[];
 };
@@ -24,10 +24,17 @@ export function SpaceSelector({ activeSpace, spaces }: Props) {
   const toggleRef = useRef<HTMLButtonElement>(null);
 
   const [open, setOpen] = useState(false);
-  const [current, setCurrent] = useState<ActiveSpace>(activeSpace);
+
+  // On ne stocke QUE la valeur choisie par l'utilisateur après un switch réussi.
+  // Tant qu'elle est nulle, on affiche la prop activeSpace.
+  const [overridden, setOverridden] = useState<ActiveSpace | null>(null);
+  const current: ActiveSpace = overridden ?? activeSpace;
+
   const [entries, setEntries] = useState<SpaceEntry[]>(spaces);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // ⬇️ L'ancien useEffect de synchro a été SUPPRIMÉ (plus de setState dans un effet)
 
   useEffect(() => {
     let cancelled = false;
@@ -41,8 +48,6 @@ export function SpaceSelector({ activeSpace, spaces }: Props) {
         const brut = (await response.json().catch(() => null)) as unknown;
         if (!brut || cancelled) return;
         const data: SpacesResponse = versEspaces(brut, activeSpace);
-        const active = normalizeClientSpace(data.activeSpace);
-        if (active) setCurrent(active);
         if (Array.isArray(data.spaces)) {
           setEntries(
             data.spaces.filter(
@@ -54,7 +59,7 @@ export function SpaceSelector({ activeSpace, spaces }: Props) {
           );
         }
       } catch {
-        // Le contexte issu de la session reste affiché même si le catalogue d'espaces est indisponible.
+        // Le contexte issu de la session reste affiché.
       }
     }
     load();
@@ -113,8 +118,9 @@ export function SpaceSelector({ activeSpace, spaces }: Props) {
         data.landingPath.startsWith("/") &&
         !data.landingPath.startsWith("//")
           ? data.landingPath
-          : "/compte";
-      setCurrent(nextSpace);
+          : landingPathForSpace(nextSpace);
+
+      setOverridden(nextSpace);   // ✅ mise à jour suite à une action utilisateur
       setOpen(false);
       router.push(landingPath);
       router.refresh();
@@ -140,7 +146,6 @@ export function SpaceSelector({ activeSpace, spaces }: Props) {
           setOpen(value => !value);
         }}
       >
-        <span className="space-selector__eyebrow">Espace actif</span>
         <span className="space-selector__label">{spaceLabel(current)}</span>
         <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">
           <path

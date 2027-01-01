@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReserveButton } from "@/features/reservations/ReserveButton";
 import { requireSession } from "@/lib/dal";
-import { lireOffresOfficine, lireOfficine } from "@/lib/proxymedoc/serveur";
+import { lireOffresOfficine, lireOfficine, lireProfil } from "@/lib/proxymedoc/serveur";
 
 type PageProps = {
   params: Promise<{ pharmacyId: string }>;
@@ -34,6 +34,8 @@ export default async function MedicinePage({ params, searchParams }: PageProps) 
     pharmacy.latitude !== null && pharmacy.longitude !== null
       ? `https://www.google.com/maps/dir/?api=1&destination=${pharmacy.latitude},${pharmacy.longitude}`
       : null;
+  const profilResult = await lireProfil(session);
+  const profilIncomplet = !profilResult.ok || !profilResult.data.nom || !profilResult.data.telephone;
 
   return (
     <div className="espace espace--serre">
@@ -56,14 +58,22 @@ export default async function MedicinePage({ params, searchParams }: PageProps) 
             {new Intl.NumberFormat("fr-FR").format(offer.priceFcfa)} <span>FCFA</span>
           </span>
           {max > 0 ? (
-            <ReserveButton
-              pharmacyId={pharmacyId}
-              medicineId={offer.medicineId}
-              medicineName={offer.medicineName}
-              pharmacyName={pharmacy.name}
-              unitPrice={offer.priceFcfa}
-              maxQuantity={max}
-            />
+            profilIncomplet ? (
+              <div className="alert alert--warning" role="alert">
+                <p><strong>Complétez votre profil avant de réserver.</strong></p>
+                <p className="small">Votre nom et votre téléphone sont nécessaires pour qu’une officine puisse traiter votre réservation.</p>
+                <Link className="button button--primary" href="/compte/profil">Compléter mon profil</Link>
+              </div>
+            ) : (
+              <ReserveButton
+                pharmacyId={pharmacyId}
+                medicineId={offer.medicineId}
+                medicineName={offer.medicineName}
+                pharmacyName={pharmacy.name}
+                unitPrice={offer.priceFcfa}
+                maxQuantity={max}
+              />
+            )
           ) : (
             <p className="small muted">Ce médicament n&apos;est plus disponible dans cette officine.</p>
           )}

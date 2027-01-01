@@ -3,19 +3,12 @@ import { BrandMark } from "@/components/layout/BrandMark";
 import { LogoutButton } from "@/components/layout/LogoutButton";
 import { SpaceSelector } from "@/components/layout/SpaceSelector";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
-import { DesktopNav, MobileNav, type NavItem } from "@/components/layout/NavMenu";
+import { DesktopNav, MobileNav } from "@/components/layout/NavMenu";
+import { OFFICINE_NAV } from "@/components/layout/spaceNav";
 import type { SpaceEntry } from "@/features/spaces/types";
 import { lireEspaces } from "@/lib/proxymedoc/serveur";
 import { requireSession } from "@/lib/dal";
 import { normalizeActiveSpace } from "@/lib/session";
-
-const NAV_ITEMS: NavItem[] = [
-  { href: "/officine", label: "Tableau de bord", match: "exact" },
-  { href: "/officine/stock", label: "Stock", match: "none" },
-  { href: "/officine?status=PRETE", label: "Prêtes", match: "none" },
-  { href: "/officine?status=RETIREE", label: "Retirées", match: "none" },
-  { href: "/compte", label: "Espace patient", match: "none" }
-];
 
 export async function OfficineHeader() {
   const session = await requireSession();
@@ -32,12 +25,12 @@ export async function OfficineHeader() {
             <span className="brand__name">ProxyMédoc</span>
             <span className="brand__suffix">Officine</span>
           </Link>
-          <DesktopNav items={NAV_ITEMS} label="Navigation de l'espace officine" />
+          <DesktopNav items={OFFICINE_NAV} label="Navigation de l'espace officine" />
           <div className="site-actions">
             <SpaceSelector activeSpace={activeSpace} spaces={spaces} />
             <NotificationBell space="OFFICINE" />
             <LogoutButton />
-            <MobileNav items={NAV_ITEMS} label="Navigation de l'espace officine" />
+            <MobileNav items={OFFICINE_NAV} label="Navigation de l'espace officine" />
           </div>
         </div>
       </div>

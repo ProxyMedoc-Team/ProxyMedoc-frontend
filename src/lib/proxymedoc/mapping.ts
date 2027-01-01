@@ -430,3 +430,206 @@ export function versDemandesOfficine(value: unknown): DemandeOfficine[] {
     documentsFournis: p.documentsFournis === true
   }));
 }
+
+// ------------------------------------------------------------------ Messages réservation
+
+export type MessageReservation = {
+  id: string;
+  cote: string | null;
+  auteurId: string | null;
+  texte: string;
+  creeLe: string | null;
+};
+
+export type ConversationReservation = {
+  messages: MessageReservation[];
+  ouverte: boolean;
+};
+
+export function versMessageReservation(value: unknown): MessageReservation | null {
+  const m = objet(value);
+  if (!m) return null;
+  return {
+    id: id(m.id),
+    cote: texte(m.cote),
+    auteurId: texte(m.auteurId),
+    texte: texte(m.texte) ?? "",
+    creeLe: texte(m.creeLe)
+  };
+}
+
+export function versConversation(value: unknown): ConversationReservation {
+  const o = objet(value);
+  const raw = Array.isArray(value) ? value : o?.messages;
+  const messages = Array.isArray(raw)
+    ? raw.map(versMessageReservation).filter((x): x is MessageReservation => x !== null)
+    : [];
+  return { messages, ouverte: o?.ouverte === true };
+}
+
+// ------------------------------------------------------------------ Signalements officine
+
+export type SignalementOfficine = {
+  id: string;
+  type: string | null;
+  offreId: string | null;
+  message: string | null;
+  statut: string;
+  creeLe: string | null;
+  reponse: string | null;
+  traiteLe: string | null;
+};
+
+export function versSignalementOfficine(value: unknown): SignalementOfficine | null {
+  const s = objet(value);
+  if (!s) return null;
+  return {
+    id: id(s.id),
+    type: texte(s.type),
+    offreId: s.offreId == null ? null : id(s.offreId),
+    message: texte(s.message),
+    statut: texte(s.statut) ?? "OUVERT",
+    creeLe: texte(s.creeLe),
+    reponse: texte(s.reponse),
+    traiteLe: texte(s.traiteLe)
+  };
+}
+
+export function versSignalementsOfficine(value: unknown): SignalementOfficine[] {
+  return contenu(value).map(versSignalementOfficine).filter((x): x is SignalementOfficine => x !== null);
+}
+
+// ------------------------------------------------------------------ Ma pharmacie
+
+export type MaPharmacie = {
+  id: string;
+  nom: string;
+  adresse: string | null;
+  rue: string | null;
+  quartier: string | null;
+  ville: string | null;
+  pointRepere: string | null;
+  telephone: string | null;
+  contact: string | null;
+  numeroLicence: string | null;
+  horairesTexte: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  estDeGarde: boolean;
+  statut: string | null;
+  photo1Url: string | null;
+  photo2Url: string | null;
+  photo3Url: string | null;
+};
+
+export function versMaPharmacie(value: unknown): MaPharmacie | null {
+  const o = objet(value);
+  if (!o) return null;
+  return {
+    id: id(o.id),
+    nom: texte(o.nom) ?? "Mon officine",
+    adresse: texte(o.adresse),
+    rue: texte(o.rue),
+    quartier: texte(o.quartier),
+    ville: texte(o.ville),
+    pointRepere: texte(o.pointRepere),
+    telephone: texte(o.telephone),
+    contact: texte(o.contact),
+    numeroLicence: texte(o.licence) ?? texte(o.numeroLicence),
+    horairesTexte: texte(o.horaires),
+    latitude: nombre(o.latitude),
+    longitude: nombre(o.longitude),
+    estDeGarde: o.garde === true || o.estDeGarde === true,
+    statut: texte(o.statut),
+    photo1Url: texte(o.photo1Url),
+    photo2Url: texte(o.photo2Url),
+    photo3Url: texte(o.photo3Url)
+  };
+}
+
+// ------------------------------------------------------------------ Horaires / gardes
+
+export type PlageHoraire = { jour: number; ouverture: string; fermeture: string };
+export type ExceptionHoraire = { id: string; date: string | null; fermee: boolean; ouverture: string | null; fermeture: string | null; libelle: string | null };
+export type GardeOfficine = { id: string; debut: string | null; fin: string | null; statut: string | null; motifRejet: string | null; dateDemande: string | null; dateDecision: string | null };
+export type HorairesOfficine = { etat: string | null; semaine: PlageHoraire[]; exceptions: ExceptionHoraire[]; gardes: GardeOfficine[] };
+
+function versPlage(value: unknown): PlageHoraire | null {
+  const o = objet(value); if (!o) return null;
+  const jour = nombre(o.jour);
+  const ouverture = texte(o.ouverture);
+  const fermeture = texte(o.fermeture);
+  if (jour === null || !ouverture || !fermeture) return null;
+  return { jour, ouverture: ouverture.slice(0,5), fermeture: fermeture.slice(0,5) };
+}
+function versException(value: unknown): ExceptionHoraire | null {
+  const o = objet(value); if (!o) return null;
+  return {
+    id: id(o.id),
+    date: texte(o.date),
+    fermee: o.fermee === true,
+    ouverture: texte(o.ouverture)?.slice(0,5) ?? null,
+    fermeture: texte(o.fermeture)?.slice(0,5) ?? null,
+    libelle: texte(o.libelle)
+  };
+}
+export function versGarde(value: unknown): GardeOfficine | null {
+  const o = objet(value); if (!o) return null;
+  return {
+    id: id(o.id),
+    debut: texte(o.debut),
+    fin: texte(o.fin),
+    statut: texte(o.statut),
+    motifRejet: texte(o.motifRejet),
+    dateDemande: texte(o.dateDemande),
+    dateDecision: texte(o.dateDecision)
+  };
+}
+export function versHoraires(value: unknown): HorairesOfficine {
+  const o = objet(value);
+  const semaine = Array.isArray(o?.semaine) ? o!.semaine.map(versPlage).filter((x): x is PlageHoraire => x !== null) : [];
+  const exceptions = Array.isArray(o?.exceptions) ? o!.exceptions.map(versException).filter((x): x is ExceptionHoraire => x !== null) : [];
+  const gardes = Array.isArray(o?.gardes) ? o!.gardes.map(versGarde).filter((x): x is GardeOfficine => x !== null) : [];
+  return { etat: texte(o?.etat), semaine, exceptions, gardes };
+}
+export function versGardes(value: unknown): GardeOfficine[] {
+  return contenu(value).map(versGarde).filter((x): x is GardeOfficine => x !== null);
+}
+
+export const JOURS_SEMAINE: Record<number, string> = { 1: "Lundi", 2: "Mardi", 3: "Mercredi", 4: "Jeudi", 5: "Vendredi", 6: "Samedi", 7: "Dimanche" };
+
+// ------------------------------------------------------------------ Personnel officine
+
+export type MembrePersonnel = {
+  id: string;
+  utilisateurId: string | null;
+  nom: string | null;
+  email: string | null;
+  telephone: string | null;
+  role: string;
+  statut: string;
+  fondateur: boolean;
+  dateInvitation: string | null;
+  dateReponse: string | null;
+};
+
+export function versMembrePersonnel(value: unknown): MembrePersonnel | null {
+  const o = objet(value);
+  if (!o) return null;
+  return {
+    id: id(o.id),
+    utilisateurId: o.utilisateurId == null ? null : id(o.utilisateurId),
+    nom: texte(o.nom),
+    email: texte(o.email),
+    telephone: texte(o.telephone),
+    role: texte(o.role) ?? "PREPARATEUR",
+    statut: texte(o.statut) ?? "EN_ATTENTE",
+    fondateur: o.fondateur === true,
+    dateInvitation: texte(o.dateInvitation),
+    dateReponse: texte(o.dateReponse)
+  };
+}
+
+export function versPersonnel(value: unknown): MembrePersonnel[] {
+  return contenu(value).map(versMembrePersonnel).filter((x): x is MembrePersonnel => x !== null);
+}
