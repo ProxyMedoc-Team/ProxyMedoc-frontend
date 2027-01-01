@@ -13,7 +13,6 @@ import {
 import { versEspaces } from "@/lib/proxymedoc/mapping";
 
 type Props = {
-  /** Espace actif issu de la session signée : toujours visible dans l'en-tête (D-NAV2). */
   activeSpace: ActiveSpace;
   spaces: SpaceEntry[];
 };
@@ -25,14 +24,17 @@ export function SpaceSelector({ activeSpace, spaces }: Props) {
   const toggleRef = useRef<HTMLButtonElement>(null);
 
   const [open, setOpen] = useState(false);
-  const [current, setCurrent] = useState<ActiveSpace>(activeSpace);
+
+  // On ne stocke QUE la valeur choisie par l'utilisateur après un switch réussi.
+  // Tant qu'elle est nulle, on affiche la prop activeSpace.
+  const [overridden, setOverridden] = useState<ActiveSpace | null>(null);
+  const current: ActiveSpace = overridden ?? activeSpace;
+
   const [entries, setEntries] = useState<SpaceEntry[]>(spaces);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setCurrent(activeSpace);
-  }, [activeSpace]);
+  // ⬇️ L'ancien useEffect de synchro a été SUPPRIMÉ (plus de setState dans un effet)
 
   useEffect(() => {
     let cancelled = false;
@@ -57,7 +59,7 @@ export function SpaceSelector({ activeSpace, spaces }: Props) {
           );
         }
       } catch {
-        // Le contexte issu de la session reste affiché même si le catalogue d'espaces est indisponible.
+        // Le contexte issu de la session reste affiché.
       }
     }
     load();
@@ -117,7 +119,8 @@ export function SpaceSelector({ activeSpace, spaces }: Props) {
         !data.landingPath.startsWith("//")
           ? data.landingPath
           : landingPathForSpace(nextSpace);
-      setCurrent(nextSpace);
+
+      setOverridden(nextSpace);   // ✅ mise à jour suite à une action utilisateur
       setOpen(false);
       router.push(landingPath);
       router.refresh();
