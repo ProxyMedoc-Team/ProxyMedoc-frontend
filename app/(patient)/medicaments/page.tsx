@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CreerAlerteButton } from "@/features/alertes/CreerAlerteButton";
 import { OfferList } from "@/features/search/OfferList";
 import { requireSession } from "@/lib/dal";
 import { rechercherOffres } from "@/lib/proxymedoc/serveur";
@@ -84,6 +85,11 @@ export default async function MedicamentPage({ searchParams }: PageProps) {
   const located = offers
     .slice(0, 50)
     .map(offer => ({ ...offer, latitude: offer.latitude ?? null, longitude: offer.longitude ?? null }));
+  const avecPosition = located.find(offer => offer.latitude !== null && offer.longitude !== null);
+  const fallbackAlerte =
+    avecPosition && avecPosition.latitude !== null && avecPosition.longitude !== null
+      ? { lat: avecPosition.latitude, lon: avecPosition.longitude }
+      : null;
   return (
     <div className="espace espace--serre">
       <Link className="espace__retour" href="/rechercher">
@@ -108,6 +114,15 @@ export default async function MedicamentPage({ searchParams }: PageProps) {
           <span className="badge badge--warning">Ordonnance requise</span>
         ) : null}
       </header>
+
+      <div className="row" style={{ marginBottom: 16 }}>
+        <CreerAlerteButton
+          denomination={first.medicineName}
+          dosage={first.dosage}
+          forme={first.form}
+          fallback={fallbackAlerte}
+        />
+      </div>
 
       <OfferList offers={located} />
     </div>

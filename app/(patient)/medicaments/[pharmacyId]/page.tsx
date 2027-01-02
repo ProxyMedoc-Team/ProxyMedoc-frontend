@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CreerAlerteButton } from "@/features/alertes/CreerAlerteButton";
 import { ReserveButton } from "@/features/reservations/ReserveButton";
 import { requireSession } from "@/lib/dal";
 import { lireOffresOfficine, lireOfficine, lireProfil } from "@/lib/proxymedoc/serveur";
@@ -75,7 +76,19 @@ export default async function MedicinePage({ params, searchParams }: PageProps) 
               />
             )
           ) : (
-            <p className="small muted">Ce médicament n&apos;est plus disponible dans cette officine.</p>
+            <>
+              <p className="small muted">Ce médicament n&apos;est plus disponible dans cette officine.</p>
+              <CreerAlerteButton
+                denomination={offer.medicineName}
+                dosage={offer.dosage}
+                forme={offer.form}
+                fallback={
+                  pharmacy.latitude !== null && pharmacy.longitude !== null
+                    ? { lat: pharmacy.latitude, lon: pharmacy.longitude }
+                    : null
+                }
+              />
+            </>
           )}
           <p className="small muted">Au plus {max} boîte{max > 1 ? "s" : ""} par réservation.</p>
         </section>

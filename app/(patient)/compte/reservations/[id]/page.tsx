@@ -9,6 +9,7 @@ import {
   reservationStatusTone,
 } from "@/features/reservations/types";
 import { ReservationTimeline } from "@/features/reservations/ReservationTimeline";
+import { ReservationMessages } from "@/features/reservations/ReservationMessages";
 import { CancelReservationButton } from "@/features/reservations/CancelReservationButton";
 import { requireSession } from "@/lib/dal";
 import { avecPrixPublic, lireReservation } from "@/lib/proxymedoc/serveur";
@@ -102,6 +103,8 @@ export default async function ReservationDetailPage({ params }: PageProps) {
               <ReservationTimeline status={reservation.status} />
             )}
           </div>
+
+          <ReservationMessages reservationId={reservation.id} space="MOI" />
 
           <div className="detail__medicaments">
             <h2>Médicaments</h2>

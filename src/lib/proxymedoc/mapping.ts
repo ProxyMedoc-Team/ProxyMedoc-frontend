@@ -467,6 +467,369 @@ export function versConversation(value: unknown): ConversationReservation {
   return { messages, ouverte: o?.ouverte === true };
 }
 
+// ------------------------------------------------------------------ Conformité / mes données
+
+export type DemandeEffacement = {
+  id: string;
+  statut: string;
+  motifDemande: string | null;
+  creeLe: string | null;
+  decideLe: string | null;
+  motifDecision: string | null;
+};
+
+export function versEffacement(value: unknown): DemandeEffacement | null {
+  const o = objet(value);
+  if (!o || o.id === undefined || o.id === null) return null;
+  return {
+    id: id(o.id),
+    statut: texte(o.statut) ?? "EN_ATTENTE",
+    motifDemande: texte(o.motifDemande),
+    creeLe: texte(o.creeLe),
+    decideLe: texte(o.decideLe),
+    motifDecision: texte(o.motifDecision)
+  };
+}
+
+export function versEffacements(value: unknown): DemandeEffacement[] {
+  return contenu(value)
+    .map(versEffacement)
+    .filter((item): item is DemandeEffacement => item !== null);
+}
+
+const LIBELLES_STATUT_EFFACEMENT: Record<string, string> = {
+  EN_ATTENTE: "En attente de décision",
+  ACCEPTEE: "Acceptée",
+  REFUSEE: "Refusée"
+};
+
+export function statutEffacementLabel(statut: string | null): string {
+  return statut ? LIBELLES_STATUT_EFFACEMENT[statut] ?? statut : "—";
+}
+
+export function demandeEffacementEnAttente(demandes: DemandeEffacement[]): boolean {
+  return demandes.some(item => item.statut === "EN_ATTENTE");
+}
+
+// ------------------------------------------------------------------ Alertes « de nouveau disponible »
+
+export type AlerteDisponibilite = {
+  id: string;
+  libelle: string;
+  lat: number | null;
+  lon: number | null;
+  rayonKm: number | null;
+  statut: string;
+  creeLe: string | null;
+  expireLe: string | null;
+  declencheeLe: string | null;
+  pharmacieId: string | null;
+};
+
+export function versAlerte(value: unknown): AlerteDisponibilite | null {
+  const o = objet(value);
+  if (!o || o.id === undefined || o.id === null) return null;
+  return {
+    id: id(o.id),
+    libelle: texte(o.libelle) ?? "Produit suivi",
+    lat: nombre(o.lat),
+    lon: nombre(o.lon),
+    rayonKm: nombre(o.rayonKm),
+    statut: texte(o.statut) ?? "ACTIVE",
+    creeLe: texte(o.creeLe),
+    expireLe: texte(o.expireLe),
+    declencheeLe: texte(o.declencheeLe),
+    pharmacieId: o.pharmacieId == null ? null : id(o.pharmacieId)
+  };
+}
+
+export function versAlertes(value: unknown): AlerteDisponibilite[] {
+  return contenu(value)
+    .map(versAlerte)
+    .filter((item): item is AlerteDisponibilite => item !== null);
+}
+
+const LIBELLES_STATUT_ALERTE: Record<string, string> = {
+  ACTIVE: "En attente",
+  DECLENCHEE: "Déclenchée",
+  EXPIREE: "Expirée"
+};
+
+export function statutAlerteLabel(statut: string | null): string {
+  return statut ? LIBELLES_STATUT_ALERTE[statut] ?? statut : "—";
+}
+
+export function formatterZoneAlerte(lat: number | null, lon: number | null, rayonKm: number | null): string {
+  return lat !== null && lon !== null && rayonKm !== null ? `Rayon de ${rayonKm} km` : "Zone non précisée";
+}
+
+// ------------------------------------------------------------------ Ordonnances numériques (prescriptions)
+
+export type LignePrescription = {
+  id: string;
+  ordre: number | null;
+  referentielId: string | null;
+  denomination: string;
+  forme: string | null;
+  dosage: string | null;
+  posologie: string | null;
+  duree: string | null;
+  quantitePrescrite: number | null;
+  unite: string | null;
+  quantiteEngagee: number | null;
+  quantiteDelivree: number | null;
+  reliquat: number | null;
+};
+
+export type PartagePrescription = {
+  pharmacieId: string;
+  pharmacieNom: string | null;
+  depuis: string | null;
+};
+
+export type Prescription = {
+  id: string;
+  code: string | null;
+  statut: string;
+  version: number | null;
+  origine: string | null;
+  medecinNom: string | null;
+  patientNom: string | null;
+  dateCreation: string | null;
+  dateEmission: string | null;
+  dateExpiration: string | null;
+  motifAnnulation: string | null;
+  empreinte: string | null;
+  mention: string | null;
+  signature: string | null;
+  remplaceId: string | null;
+  remplaceeParId: string | null;
+  ordonnancePapierId: string | null;
+  lignes: LignePrescription[];
+  partage: PartagePrescription | null;
+};
+
+function versLignePrescription(value: Brut): LignePrescription | null {
+  if (value.id === undefined || value.id === null) return null;
+  return {
+    id: id(value.id),
+    ordre: nombre(value.ordre),
+    referentielId: value.referentielId == null ? null : id(value.referentielId),
+    denomination: texte(value.denomination) ?? "Médicament",
+    forme: texte(value.forme),
+    dosage: texte(value.dosage),
+    posologie: texte(value.posologie),
+    duree: texte(value.duree),
+    quantitePrescrite: nombre(value.quantitePrescrite),
+    unite: texte(value.unite),
+    quantiteEngagee: nombre(value.quantiteEngagee),
+    quantiteDelivree: nombre(value.quantiteDelivree),
+    reliquat: nombre(value.reliquat)
+  };
+}
+
+function versPartagePrescription(value: unknown): PartagePrescription | null {
+  const p = objet(value);
+  if (!p || p.pharmacieId === undefined || p.pharmacieId === null) return null;
+  return {
+    pharmacieId: id(p.pharmacieId),
+    pharmacieNom: texte(p.pharmacieNom),
+    depuis: texte(p.depuis)
+  };
+}
+
+export function versPrescription(value: unknown): Prescription | null {
+  const p = objet(value);
+  if (!p || p.id === undefined || p.id === null) return null;
+  const lignes = Array.isArray(p.lignes) ? p.lignes : [];
+  return {
+    id: id(p.id),
+    code: texte(p.code),
+    statut: texte(p.statut) ?? "EMISE",
+    version: nombre(p.version),
+    origine: texte(p.origine),
+    medecinNom: texte(p.medecinNom),
+    patientNom: texte(p.patientNom),
+    dateCreation: texte(p.dateCreation),
+    dateEmission: texte(p.dateEmission),
+    dateExpiration: texte(p.dateExpiration),
+    motifAnnulation: texte(p.motifAnnulation),
+    empreinte: texte(p.empreinte),
+    mention: texte(p.mention),
+    signature: texte(p.signature),
+    remplaceId: p.remplaceId == null ? null : id(p.remplaceId),
+    remplaceeParId: p.remplaceeParId == null ? null : id(p.remplaceeParId),
+    ordonnancePapierId: p.ordonnancePapierId == null ? null : id(p.ordonnancePapierId),
+    lignes: lignes.map(objet).filter((l): l is Brut => l !== null).map(versLignePrescription)
+      .filter((l): l is LignePrescription => l !== null),
+    partage: versPartagePrescription(p.partage)
+  };
+}
+
+export function versPrescriptions(value: unknown): Prescription[] {
+  return contenu(value)
+    .map(versPrescription)
+    .filter((item): item is Prescription => item !== null);
+}
+
+const ETATS_PRESCRIPTION: Record<string, string> = {
+  BROUILLON: "Brouillon",
+  EMISE: "Émise",
+  PARTIELLEMENT_DELIVREE: "Partiellement délivrée",
+  TOTALEMENT_DELIVREE: "Totalement délivrée",
+  ANNULEE: "Annulée",
+  EXPIREE: "Expirée",
+  REMPLACEE: "Remplacée"
+};
+
+export function etatPrescriptionLabel(statut: string | null): string {
+  return statut ? ETATS_PRESCRIPTION[statut] ?? statut : "—";
+}
+
+/** Une ordonnance encore servable peut être transmise ou transférée à une officine. */
+export function peutTransmettrePrescription(
+  prescription: Pick<Prescription, "statut">
+): boolean {
+  return prescription.statut === "EMISE" || prescription.statut === "PARTIELLEMENT_DELIVREE";
+}
+
+export type CouvertureLigne = {
+  ligneId: string;
+  denomination: string;
+  dosage: string | null;
+  forme: string | null;
+  quantite: number | null;
+  unite: string | null;
+  couverte: boolean;
+  medicamentId: string | null;
+  prix: number | null;
+  uniteVente: string | null;
+  indicateur: string | null;
+};
+
+export type CouvertureOrdonnance = {
+  pharmacieId: string;
+  pharmacieNom: string;
+  quartier: string | null;
+  adresseComplete: string | null;
+  telephone: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  distanceKm: number | null;
+  distanceType: string | null;
+  etat: string | null;
+  complete: boolean;
+  lignesCouvertes: number;
+  lignesTotal: number;
+  prixTotal: number | null;
+  lignes: CouvertureLigne[];
+};
+
+function versCouvertureLigne(value: Brut): CouvertureLigne | null {
+  if (value.ligneId === undefined || value.ligneId === null) return null;
+  return {
+    ligneId: id(value.ligneId),
+    denomination: texte(value.denomination) ?? "Médicament",
+    dosage: texte(value.dosage),
+    forme: texte(value.forme),
+    quantite: nombre(value.quantite),
+    unite: texte(value.unite),
+    couverte: value.couverte === true,
+    medicamentId: value.medicamentId == null ? null : id(value.medicamentId),
+    prix: nombre(value.prix),
+    uniteVente: texte(value.uniteVente),
+    indicateur: texte(value.indicateur)
+  };
+}
+
+export function versCouverture(value: unknown): CouvertureOrdonnance | null {
+  const c = objet(value);
+  if (!c || c.pharmacieId === undefined || c.pharmacieId === null) return null;
+  const lignes = Array.isArray(c.lignes) ? c.lignes : [];
+  return {
+    pharmacieId: id(c.pharmacieId),
+    pharmacieNom: texte(c.pharmacieNom) ?? "Officine",
+    quartier: texte(c.quartier),
+    adresseComplete: texte(c.adresseComplete),
+    telephone: texte(c.telephone),
+    latitude: nombre(c.latitude),
+    longitude: nombre(c.longitude),
+    distanceKm: nombre(c.distanceKm),
+    distanceType: texte(c.distanceType),
+    etat: texte(c.etat),
+    complete: c.complete === true,
+    lignesCouvertes: nombre(c.lignesCouvertes) ?? 0,
+    lignesTotal: nombre(c.lignesTotal) ?? 0,
+    prixTotal: nombre(c.prixTotal),
+    lignes: lignes.map(objet).filter((l): l is Brut => l !== null).map(versCouvertureLigne)
+      .filter((l): l is CouvertureLigne => l !== null)
+  };
+}
+
+export function versCouvertures(value: unknown): CouvertureOrdonnance[] {
+  return contenu(value)
+    .map(versCouverture)
+    .filter((item): item is CouvertureOrdonnance => item !== null);
+}
+
+// ------------------------------------------------------------------ Ordonnances papier
+
+export type OrdonnancePapier = {
+  id: string;
+  dateEnvoi: string | null;
+  statut: string;
+  commentairePharmacie: string | null;
+  fichierDisponible: boolean;
+  pharmacieId: string;
+  pharmacieNom: string;
+  doublonSuspect: boolean;
+  resultatVerification: string | null;
+  motifVerification: string | null;
+  prescriptionId: string | null;
+};
+
+export function versOrdonnance(value: unknown): OrdonnancePapier | null {
+  const o = objet(value);
+  if (!o || o.id === undefined || o.id === null) return null;
+  return {
+    id: id(o.id),
+    dateEnvoi: texte(o.dateEnvoi),
+    statut: texte(o.statut) ?? "EN_ATTENTE",
+    commentairePharmacie: texte(o.commentairePharmacie),
+    fichierDisponible: o.fichierDisponible === true,
+    pharmacieId: id(o.pharmacieId),
+    pharmacieNom: texte(o.pharmacieNom) ?? "Officine",
+    doublonSuspect: o.doublonSuspect === true,
+    resultatVerification: texte(o.resultatVerification),
+    motifVerification: texte(o.motifVerification),
+    prescriptionId: texte(o.prescriptionId)
+  };
+}
+
+export function versOrdonnances(value: unknown): OrdonnancePapier[] {
+  return contenu(value)
+    .map(versOrdonnance)
+    .filter((item): item is OrdonnancePapier => item !== null)
+    .sort((a, b) => (b.dateEnvoi ?? "").localeCompare(a.dateEnvoi ?? ""));
+}
+
+const LIBELLES_STATUT_ORDONNANCE: Record<string, string> = {
+  EN_ATTENTE: "En attente",
+  VALIDEE: "Validée",
+  PRETE: "Prête",
+  REFUSEE: "Refusée",
+  ANNULEE: "Annulée"
+};
+
+export function statutOrdonnanceLabel(statut: string | null): string {
+  return statut ? LIBELLES_STATUT_ORDONNANCE[statut] ?? statut : "—";
+}
+
+/** Côté patient, le backend n'autorise l'annulation que pour EN_ATTENTE et VALIDEE. */
+export function peutAnnulerOrdonnance(statut: string | null): boolean {
+  return statut === "EN_ATTENTE" || statut === "VALIDEE";
+}
+
 // ------------------------------------------------------------------ Signalements officine
 
 export type SignalementOfficine = {
@@ -497,6 +860,101 @@ export function versSignalementOfficine(value: unknown): SignalementOfficine | n
 
 export function versSignalementsOfficine(value: unknown): SignalementOfficine[] {
   return contenu(value).map(versSignalementOfficine).filter((x): x is SignalementOfficine => x !== null);
+}
+
+// ------------------------------------------------------------------ Signalements patient
+
+export type SignalementPatient = SignalementOfficine & {
+  pharmacieId: string | null;
+};
+
+export function versSignalementPatient(value: unknown): SignalementPatient | null {
+  const o = objet(value);
+  const commun = versSignalementOfficine(value);
+  if (!o || !commun || o.id === undefined || o.id === null) return null;
+  return { ...commun, pharmacieId: o.pharmacieId == null ? null : id(o.pharmacieId) };
+}
+
+export function versSignalementsPatient(value: unknown): SignalementPatient[] {
+  return contenu(value)
+    .map(versSignalementPatient)
+    .filter((item): item is SignalementPatient => item !== null);
+}
+
+const TYPES_SIGNALEMENT: Record<string, string> = {
+  PRIX: "Prix",
+  STOCK: "Disponibilité",
+  HORAIRES: "Horaires"
+};
+
+const STATUTS_SIGNALEMENT: Record<string, string> = {
+  OUVERT: "En attente",
+  TRAITE: "Traité"
+};
+
+export function typeSignalementLabel(type: string | null): string {
+  return type ? TYPES_SIGNALEMENT[type] ?? type : "—";
+}
+
+export function statutSignalementLabel(statut: string | null): string {
+  return statut ? STATUTS_SIGNALEMENT[statut] ?? statut : "—";
+}
+
+// ------------------------------------------------------------------ Invitations (IDN-06)
+
+export type Invitation = {
+  id: string;
+  pharmacieId: string;
+  pharmacieNom: string | null;
+  role: string;
+  statut: string;
+  dateInvitation: string | null;
+  dateReponse: string | null;
+};
+
+export function versInvitation(value: unknown): Invitation | null {
+  const i = objet(value);
+  if (!i || i.id === undefined || i.id === null) return null;
+  return {
+    id: id(i.id),
+    pharmacieId: id(i.pharmacieId),
+    pharmacieNom: texte(i.pharmacieNom),
+    role: texte(i.role) ?? "PREPARATEUR",
+    statut: texte(i.statut) ?? "INVITE",
+    dateInvitation: texte(i.dateInvitation),
+    dateReponse: texte(i.dateReponse)
+  };
+}
+
+export function versInvitations(value: unknown): Invitation[] {
+  return contenu(value)
+    .map(versInvitation)
+    .filter((item): item is Invitation => item !== null);
+}
+
+const STATUTS_INVITATION: Record<string, string> = {
+  INVITE: "En attente",
+  ACTIF: "Acceptée",
+  REFUSE: "Refusée",
+  ANNULE: "Annulée",
+  RETIRE: "Retirée"
+};
+
+const ROLES_OFFICINE: Record<string, string> = {
+  TITULAIRE: "Titulaire",
+  PREPARATEUR: "Préparateur"
+};
+
+export function statutInvitationLabel(statut: string | null): string {
+  return statut ? STATUTS_INVITATION[statut] ?? statut : "—";
+}
+
+export function roleOfficineLabel(role: string | null): string {
+  return role ? ROLES_OFFICINE[role] ?? role : "—";
+}
+
+export function invitationEnAttente(invitation: Invitation | null): boolean {
+  return invitation?.statut === "INVITE";
 }
 
 // ------------------------------------------------------------------ Ma pharmacie
