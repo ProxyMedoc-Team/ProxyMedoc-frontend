@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FluxNotifications } from "@/features/notifications/FluxNotifications";
 import { NotificationsScreen } from "@/features/notifications/NotificationsScreen";
 import { lireNotifications } from "@/lib/proxymedoc/serveur";
 import { requireSession } from "@/lib/dal";
@@ -22,6 +23,7 @@ export default async function PatientNotificationsPage() {
       {result.ok ? (
         <>
           <NotificationsScreen space="MOI" initialNotifications={result.data} />
+          <FluxNotifications next="/compte/notifications" />
           <section className="encart alertes-appareil">
             <h2>Alertes sur cet appareil</h2>
             <p className="small muted">

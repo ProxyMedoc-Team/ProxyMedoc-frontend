@@ -9,7 +9,7 @@ import {
   type Reservation
 } from "@/features/reservations/types";
 import { requireSession } from "@/lib/dal";
-import { avecPrixPublic, lireReservations } from "@/lib/proxymedoc/serveur";
+import { avecPrixPublic, lireInvitations, lireReservations } from "@/lib/proxymedoc/serveur";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,10 @@ function resume(reservation: Reservation): string {
 
 export default async function ComptePage() {
   const session = await requireSession();
-  const result = await lireReservations(session);
+  const [result, invitations] = await Promise.all([
+    lireReservations(session),
+    lireInvitations(session)
+  ]);
   const reservations = result.ok ? result.data : [];
   const actives = activeReservations(reservations);
   const pretes = actives.filter(reservation => reservation.status === "VALIDE" || reservation.status === "PRETE");
@@ -145,6 +148,19 @@ export default async function ComptePage() {
               Parcourir les officines →
             </Link>
           </form>
+          <div className="encart">
+            <h2>Mes services</h2>
+            <div className="stack stack--tight">
+              <Link className="accueil-lien" href="/compte/prescriptions">Mes ordonnances numériques →</Link>
+              <Link className="accueil-lien" href="/compte/ordonnances">Mes ordonnances papier →</Link>
+              <Link className="accueil-lien" href="/compte/alertes">Mes alertes de disponibilité →</Link>
+              <Link className="accueil-lien" href="/compte/signalements">Mes signalements →</Link>
+              <Link className="accueil-lien" href="/compte/invitations">
+                Mes invitations{invitations.ok && invitations.data.length > 0 ? ` (${invitations.data.length})` : ""} →
+              </Link>
+              <Link className="accueil-lien" href="/compte/donnees">Mes données personnelles →</Link>
+            </div>
+          </div>
           <p className="espace__note">
             Vous gérez une officine ? <Link href="/officine">Ouvrir l&apos;espace officine</Link>
           </p>

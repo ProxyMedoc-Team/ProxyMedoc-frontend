@@ -13,14 +13,21 @@ import { normalizeActiveSpace } from "@/lib/session";
 import {
   avecPrix,
   contenu,
+  versAlertes,
+  versEffacements,
   versEspaces,
   versConversation,
   versDossier,
   versGardes,
   versHabilitations,
   versHoraires,
+  versInvitations,
   versMaPharmacie,
   versNotifications,
+  versCouvertures,
+  versOrdonnances,
+  versPrescription,
+  versPrescriptions,
   versOffre,
   versOffrePharmacie,
   versOffres,
@@ -29,13 +36,21 @@ import {
   versPersonnel,
   versReservations,
   versSignalementsOfficine,
+  versSignalementsPatient,
+  type AlerteDisponibilite,
   type ConversationReservation,
+  type DemandeEffacement,
   type GardeOfficine,
+  type CouvertureOrdonnance,
+  type OrdonnancePapier,
+  type Prescription,
   type Habilitation,
   type HorairesOfficine,
+  type Invitation,
   type MaPharmacie,
   type MembrePersonnel,
-  type SignalementOfficine
+  type SignalementOfficine,
+  type SignalementPatient
 } from "@/lib/proxymedoc/mapping";
 
 function convertir<A, B>(result: BackendResult<A>, f: (data: A) => B): BackendResult<B> {
@@ -394,6 +409,105 @@ export async function lireConversationReservation(
   );
 }
 
+// ------------------------------------------------------------------ Conformité (patient)
+
+export async function lireEffacements(
+  session: SessionPayload
+): Promise<BackendResult<DemandeEffacement[]>> {
+  return convertir(
+    await authedBackendFetch<unknown>(session, "/api/patients/me/effacements", "MOI"),
+    versEffacements
+  );
+}
+
+// ------------------------------------------------------------------ Alertes de disponibilité (patient)
+
+export async function lireAlertes(
+  session: SessionPayload
+): Promise<BackendResult<AlerteDisponibilite[]>> {
+  return convertir(
+    await authedBackendFetch<unknown>(session, "/api/alertes", "MOI"),
+    versAlertes
+  );
+}
+
+// ------------------------------------------------------------------ Ordonnances numériques (patient)
+
+export async function lirePrescriptions(
+  session: SessionPayload,
+  opts: { statut?: string; origine?: string; page?: number; taille?: number } = {}
+): Promise<BackendResult<Prescription[]>> {
+  const params = new URLSearchParams();
+  if (opts.statut?.trim()) params.set("statut", opts.statut.trim());
+  if (opts.origine?.trim()) params.set("origine", opts.origine.trim());
+  if (typeof opts.page === "number") params.set("page", String(opts.page));
+  if (typeof opts.taille === "number") params.set("taille", String(opts.taille));
+  const query = params.toString();
+  return convertir(
+    await authedBackendFetch<unknown>(session, `/api/prescriptions${query ? `?${query}` : ""}`, "MOI"),
+    versPrescriptions
+  );
+}
+
+export async function lirePrescription(
+  session: SessionPayload,
+  id: string
+): Promise<BackendResult<Prescription>> {
+  const result = await authedBackendFetch<unknown>(
+    session,
+    `/api/prescriptions/${encodeURIComponent(id)}`,
+    "MOI"
+  );
+  if (!result.ok) return result;
+  const prescription = versPrescription(result.data);
+  return prescription ? { ok: true, data: prescription } : { ok: false, status: 500 };
+}
+
+/** REC-03 : officines qui couvrent les lignes restant à délivrer de l'ordonnance. */
+export async function lireCouvertureOrdonnance(
+  session: SessionPayload,
+  prescriptionId: string,
+  opts: { lat?: number; lon?: number; partielles?: boolean } = {}
+): Promise<BackendResult<CouvertureOrdonnance[]>> {
+  const params = new URLSearchParams();
+  if (typeof opts.lat === "number" && typeof opts.lon === "number") {
+    params.set("lat", String(opts.lat));
+    params.set("lon", String(opts.lon));
+  }
+  if (opts.partielles) params.set("partielles", "true");
+  const query = params.toString();
+  return convertir(
+    await authedBackendFetch<unknown>(
+      session,
+      `/api/recherche/ordonnance/${encodeURIComponent(prescriptionId)}${query ? `?${query}` : ""}`,
+      "MOI"
+    ),
+    versCouvertures
+  );
+}
+
+// ------------------------------------------------------------------ Ordonnances papier (patient)
+
+export async function lireOrdonnances(
+  session: SessionPayload
+): Promise<BackendResult<OrdonnancePapier[]>> {
+  return convertir(
+    await authedBackendFetch<unknown>(session, "/api/ordonnances-papier", "MOI"),
+    versOrdonnances
+  );
+}
+
+// ------------------------------------------------------------------ Signalements (patient)
+
+export async function lireSignalements(
+  session: SessionPayload
+): Promise<BackendResult<SignalementPatient[]>> {
+  return convertir(
+    await authedBackendFetch<unknown>(session, "/api/signalements/me", "MOI"),
+    versSignalementsPatient
+  );
+}
+
 // ------------------------------------------------------------------ Signalements (officine)
 
 export async function lireSignalementsOfficine(
@@ -418,6 +532,15 @@ export async function lireSignalementsOfficine(
       page: typeof o?.page === "number" ? o.page : 0
     }
   };
+}
+
+// ------------------------------------------------------------------ Invitations (patient)
+
+export async function lireInvitations(session: SessionPayload): Promise<BackendResult<Invitation[]>> {
+  return convertir(
+    await authedBackendFetch<unknown>(session, "/api/invitations/me", "MOI"),
+    versInvitations
+  );
 }
 
 // ------------------------------------------------------------------ Ma pharmacie

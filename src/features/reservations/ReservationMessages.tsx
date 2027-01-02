@@ -3,16 +3,21 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { versConversation, messageErreur, type ConversationReservation } from "@/lib/proxymedoc/mapping";
 
-async function lireConversation(reservationId: string): Promise<ConversationReservation | null> {
+type Props = {
+  reservationId: string;
+  space: "MOI" | "OFFICINE";
+};
+
+async function lireConversation(reservationId: string, space: Props["space"]): Promise<ConversationReservation | null> {
   const res = await fetch(`/api/app/api/reservations/${encodeURIComponent(reservationId)}/messages`, {
-    headers: { "X-Active-Space": "OFFICINE" },
+    headers: { "X-Active-Space": space },
     cache: "no-store"
   });
   if (!res.ok) throw new Error(String(res.status));
   return versConversation(await res.json().catch(() => null));
 }
 
-export function ReservationMessages({ reservationId }: { reservationId: string }) {
+export function ReservationMessages({ reservationId, space }: Props) {
   const [conversation, setConversation] = useState<ConversationReservation | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -24,7 +29,7 @@ export function ReservationMessages({ reservationId }: { reservationId: string }
     let cancelled = false;
     (async () => {
       try {
-        const data = await lireConversation(reservationId);
+        const data = await lireConversation(reservationId, space);
         if (!cancelled) setConversation(data);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error && e.message === "403" ? "Vous n'avez pas accès à cette conversation." : "La conversation ne peut pas être chargée.");
@@ -33,7 +38,7 @@ export function ReservationMessages({ reservationId }: { reservationId: string }
       }
     })();
     return () => { cancelled = true; };
-  }, [reservationId]);
+  }, [reservationId, space]);
 
   async function onSend(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -44,7 +49,7 @@ export function ReservationMessages({ reservationId }: { reservationId: string }
     try {
       const res = await fetch(`/api/app/api/reservations/${encodeURIComponent(reservationId)}/messages`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Active-Space": "OFFICINE" },
+        headers: { "Content-Type": "application/json", "X-Active-Space": space },
         body: JSON.stringify({ texte: value })
       });
       const data = (await res.json().catch(() => ({}))) as unknown;
@@ -53,7 +58,7 @@ export function ReservationMessages({ reservationId }: { reservationId: string }
         return;
       }
       setTexte("");
-      const refreshed = await lireConversation(reservationId).catch(() => null);
+      const refreshed = await lireConversation(reservationId, space).catch(() => null);
       if (refreshed) setConversation(refreshed);
     } catch {
       setSendError("Service momentanément indisponible.");
@@ -64,7 +69,7 @@ export function ReservationMessages({ reservationId }: { reservationId: string }
 
   return (
     <div className="encart encart--large">
-      <h2>Messages avec le patient</h2>
+      <h2>{space === "MOI" ? "Messages avec l'officine" : "Messages avec le patient"}</h2>
       {loading ? <p className="small muted">Chargement…</p> : null}
       {error ? <p className="alert alert--error" role="alert">{error}</p> : null}
       {conversation && conversation.messages.length === 0 ? <p className="muted">Aucun message pour le moment.</p> : null}
@@ -86,7 +91,7 @@ export function ReservationMessages({ reservationId }: { reservationId: string }
           {!conversation.ouverte ? <p className="small muted">La conversation est fermée.</p> : null}
           <div className="field">
             <label htmlFor={`msg-${reservationId}`}>Votre message</label>
-            <input id={`msg-${reservationId}`} type="text" maxLength={500} value={texte} onChange={e => setTexte(e.target.value)} disabled={!conversation.ouverte || sending} placeholder="Écrire un message au patient…" />
+            <input id={`msg-${reservationId}`} type="text" maxLength={500} value={texte} onChange={e => setTexte(e.target.value)} disabled={!conversation.ouverte || sending} placeholder={space === "MOI" ? "Écrire un message à l'officine…" : "Écrire un message au patient…"} />
           </div>
           {sendError ? <p className="alert alert--error" role="alert">{sendError}</p> : null}
           <div className="row">

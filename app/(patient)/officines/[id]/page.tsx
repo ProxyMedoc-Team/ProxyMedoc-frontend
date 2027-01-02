@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SignalerOfficineButton } from "@/features/signalements/SignalerOfficineButton";
 import { availabilityLabel, availabilityTone, formatFcfa, openStateLabel } from "@/features/search/types";
 import { requireSession } from "@/lib/dal";
 import { lireOffresOfficine, lireOfficine } from "@/lib/proxymedoc/serveur";
@@ -115,6 +116,8 @@ export default async function OfficinePage({ params }: PageProps) {
           </Link>
         </aside>
       </div>
+
+      <SignalerOfficineButton pharmacieId={pharmacy.id} pharmacieNom={pharmacy.name} />
 
       <section className="detail__medicaments" aria-labelledby="titre-catalogue">
         <h2 id="titre-catalogue">Médicaments proposés</h2>
